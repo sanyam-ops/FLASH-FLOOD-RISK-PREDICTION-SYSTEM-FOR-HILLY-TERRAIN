@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% set page_title = "Home" %}
+{% block heading %}Home{% endblock %}
+{% block content %}
+{% set tm = META.classifier.test_metrics %}
+<section class="hero mb-4">
+  <div class="row g-4 align-items-center">
+    <div class="col-lg-8">
+      <span class="pill teal mb-2"><i class="bi bi-mortarboard"></i> Supervised Machine Learning · Units I–IV</span>
+      <h2 class="mt-2">Flash Flood Risk for Hilly Terrain</h2>
+      <p class="lead mb-3" style="color:#c9d7e6">An end-to-end machine-learning application that estimates flash-flood risk
+        (Low, Moderate, High, Very High) from rainfall, terrain, soil, land-use and drainage parameters, explains each
+        prediction with SHAP and LIME, and estimates event surface runoff with regression models.</p>
+      <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-teal" href="/predict"><i class="bi bi-cloud-lightning-rain"></i> Predict flood risk</a>
+        <a class="btn btn-outline-light" href="/classification"><i class="bi bi-diagram-3"></i> Compare models</a>
+        <a class="btn btn-outline-light" href="/about"><i class="bi bi-journal-text"></i> Methodology</a>
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <div class="banner-disclaimer"><i class="bi bi-exclamation-triangle"></i> <strong>Educational prototype.</strong>
+        {{ DISCLAIMER }}</div>
+    </div>
+  </div>
+</section>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3"><div class="card stat-card h-100"><div class="d-flex justify-content-between"><div>
+    <div class="stat-label">Records (clean)</div><div class="stat-value tabular">{{ "{:,}".format(ds.clean_shape[0]) }}</div>
+    <div class="stat-sub">synthetic, physically-informed</div></div><div class="stat-icon"><i class="bi bi-database"></i></div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card stat-card h-100"><div class="d-flex justify-content-between"><div>
+    <div class="stat-label">Input features</div><div class="stat-value tabular">{{ META.input_features|length }}</div>
+    <div class="stat-sub">+5 engineered in pipeline</div></div><div class="stat-icon"><i class="bi bi-sliders"></i></div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card stat-card h-100"><div class="d-flex justify-content-between"><div>
+    <div class="stat-label">Models trained</div><div class="stat-value tabular">{{ n_models }}</div>
+    <div class="stat-sub">classifiers, ensembles, tuned, regressors</div></div><div class="stat-icon"><i class="bi bi-cpu"></i></div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card stat-card h-100"><div class="d-flex justify-content-between"><div>
+    <div class="stat-label">Deployed model · test macro-F1</div><div class="stat-value tabular">{{ "%.3f"|format(tm.f1_macro) }}</div>
+    <div class="stat-sub">{{ META.classifier.selected_model }} · accuracy {{ "%.1f"|format(100*tm.accuracy) }}%</div></div><div class="stat-icon"><i class="bi bi-award"></i></div></div></div></div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-7">
+    <div class="card h-100"><div class="card-header"><span class="section-title"><i class="bi bi-water"></i> Why flash floods in hilly terrain?</span></div>
+      <div class="card-body">
+        <p>Flash floods rise within minutes to a few hours of intense rainfall. In mountain catchments, steep slopes speed up
+          overland flow, thin or saturated soils absorb little water, and dense stream networks deliver runoff to valley
+          floors quickly, leaving very little warning time.</p>
+        <div class="row g-3">
+          <div class="col-sm-6"><h6 class="text-light"><i class="bi bi-cloud-rain-heavy text-info"></i> Key drivers</h6>
+            <ul class="small mb-0"><li>Short, very intense rainfall (cloudbursts)</li><li>Steep slopes and high drainage density</li>
+              <li>Saturated or impermeable soils (clay, rock)</li><li>Bare or urbanised land with little infiltration</li><li>Sites close to stream channels</li></ul></div>
+          <div class="col-sm-6"><h6 class="text-light"><i class="bi bi-shield-exclamation text-warning"></i> General safety awareness</h6>
+            <ul class="small mb-0"><li>Move to higher ground when heavy rain persists</li><li>Never walk or drive through flowing water</li>
+              <li>Stay away from stream banks and narrow gorges</li><li>Follow official warnings from local authorities</li></ul></div>
+        </div>
+      </div></div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card h-100"><div class="card-header"><span class="section-title"><i class="bi bi-bullseye"></i> Project objectives</span></div>
+      <div class="card-body"><ol class="small mb-0">
+        <li>Classify flash-flood risk into four levels with trained, validated models.</li>
+        <li>Report a flood probability, P(High or Very High), from a calibration-checked model.</li>
+        <li>Explain every prediction with SHAP and LIME computed from the deployed model.</li>
+        <li>Estimate event surface runoff (mm) with nine regression algorithms.</li>
+        <li>Demonstrate the full supervised-learning workflow from preprocessing to tuning.</li>
+        <li>Store prediction history and analytics in SQLite.</li></ol></div></div>
+  </div>
+</div>
+
+<h2 class="h6 text-uppercase text-muted mb-3" style="letter-spacing:.06em">Explore the project</h2>
+<div class="row g-3">
+  {% for endpoint, url, title, icon, group in PAGES if endpoint != 'home' %}
+  <div class="col-sm-6 col-lg-4 col-xxl-3"><a class="card nav-card p-3" href="{{ url }}">
+    <i class="bi bi-{{ icon }}"></i><div class="fw-semibold mt-2">{{ title }}</div><div class="small text-muted">{{ group }}</div></a></div>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% set page_title = "Data Explorer" %}
+{% block heading %}Data Explorer{% endblock %}
+{% block content %}
+<div class="banner-synthetic mb-4"><i class="bi bi-info-circle"></i> <strong>Synthetic dataset.</strong> Every record was produced by a documented,
+  physically-informed generator (SCS Curve Number runoff, TR-55 curve numbers, lapse-rate temperature). It is <em>not</em> a set of real flood
+  observations. See <a href="/about#dataset">Dataset documentation</a>.</div>
+<div class="row g-3 mb-4" id="kpis">{{ '' }}</div>
+<div class="row g-4">
+  <div class="col-12"><div class="card"><div class="card-header"><span class="section-title"><i class="bi bi-table"></i> Raw data preview (first 25 rows, before cleaning)</span></div>
+    <div class="card-body p-0"><div class="table-scroll" id="preview"></div></div></div></div>
+  <div class="col-12"><div class="card"><div class="card-header"><span class="section-title"><i class="bi bi-calculator"></i> Descriptive statistics (cleaned data)</span></div>
+    <div class="card-body p-0"><div class="table-responsive" id="describe"></div></div></div></div>
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header"><span class="section-title"><i class="bi bi-question-diamond"></i> Missing values (raw)</span></div>
+    <div class="card-body"><div class="chart-box"><canvas id="missing-chart" role="img" aria-label="Missing values per column"></canvas></div></div></div></div>
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header"><span class="section-title"><i class="bi bi-bar-chart"></i> Target class distribution</span></div>
+    <div class="card-body"><div class="chart-box"><canvas id="class-chart" role="img" aria-label="Risk class distribution"></canvas></div>
+    <div class="small text-muted mt-2" id="class-note"></div></div></div></div>
+  <div class="col-lg-7"><div class="card h-100"><div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <span class="section-title"><i class="bi bi-distribute-vertical"></i> Distribution by risk level</span>
+      <select class="form-select form-select-sm w-auto" id="hist-feature" aria-label="Feature"></select></div>
+    <div class="card-body"><div class="chart-box tall"><canvas id="hist-chart" role="img" aria-label="Feature histogram"></canvas></div></div></div></div>
+  <div class="col-lg-5"><div class="card h-100"><div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <span class="section-title"><i class="bi bi-tags"></i> Categorical features</span>
+      <select class="form-select form-select-sm w-auto" id="cat-feature" aria-label="Categorical feature"><option value="soil_type">Soil type</option><option value="land_use">Land use</option></select></div>
+    <div class="card-body"><div class="chart-box tall"><canvas id="cat-chart" role="img" aria-label="Category by risk level"></canvas></div></div></div></div>
+  <div class="col-lg-7"><div class="card h-100"><div class="card-header"><span class="section-title"><i class="bi bi-grid-3x3"></i> Correlation heatmap</span></div>
+    <div class="card-body"><img class="figure-img" src="/figures/correlation_heatmap.png" alt="Pearson correlation heatmap of numeric features, runoff and ordinal risk level"></div></div></div>
+  <div class="col-lg-5"><div class="card h-100"><div class="card-header"><span class="section-title"><i class="bi bi-arrow-down-up"></i> Correlation with risk level (ordinal)</span></div>
+    <div class="card-body"><div class="chart-box tall"><canvas id="corr-chart" role="img" aria-label="Correlation with risk"></canvas></div></div></div></div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/data_explorer.js') }}"></script>{% endblock %}

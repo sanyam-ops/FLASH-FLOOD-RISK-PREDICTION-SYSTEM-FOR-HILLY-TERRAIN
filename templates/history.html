@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% set page_title = "Prediction History" %}
+{% block heading %}Prediction History{% endblock %}
+{% block content %}
+<div class="card"><div class="card-header d-flex flex-wrap gap-2 align-items-center">
+    <span class="section-title me-auto"><i class="bi bi-clock-history"></i> Stored predictions <span class="pill" id="total"></span></span>
+    <label class="visually-hidden" for="risk-filter">Filter by risk</label>
+    <select class="form-select form-select-sm w-auto" id="risk-filter"><option value="">All risk levels</option><option>Low</option><option>Moderate</option><option>High</option><option>Very High</option></select>
+    <a class="btn btn-sm btn-outline-light" href="/api/history/export.csv" download id="export-btn"><i class="bi bi-download"></i> Export CSV</a>
+    <button class="btn btn-sm btn-outline-danger" id="clear-btn" data-bs-toggle="modal" data-bs-target="#confirmModal"><i class="bi bi-trash"></i> Clear all</button></div>
+  <div class="card-body p-0"><div class="table-responsive" id="history-table">{{ '' }}</div></div>
+  <div class="card-footer d-flex justify-content-between align-items-center" style="border-top:1px solid var(--border)">
+    <span class="small text-muted" id="page-info"></span>
+    <div class="btn-group btn-group-sm"><button class="btn btn-outline-light" id="prev" aria-label="Previous page"><i class="bi bi-chevron-left"></i></button><button class="btn btn-outline-light" id="next" aria-label="Next page"><i class="bi bi-chevron-right"></i></button></div></div>
+</div>
+<div class="modal fade" id="confirmModal" tabindex="-1" aria-labelledby="confirmLabel" aria-hidden="true"><div class="modal-dialog"><div class="modal-content">
+  <div class="modal-header"><h5 class="modal-title" id="confirmLabel">Clear all history?</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+  <div class="modal-body">This permanently deletes every stored prediction from the SQLite database. Export a CSV first if you need a copy.</div>
+  <div class="modal-footer"><button class="btn btn-outline-light" data-bs-dismiss="modal">Cancel</button><button class="btn btn-danger" id="confirm-clear">Delete all</button></div></div></div></div>
+<div class="modal fade" id="detailModal" tabindex="-1" aria-labelledby="detailLabel" aria-hidden="true"><div class="modal-dialog modal-lg"><div class="modal-content">
+  <div class="modal-header"><h5 class="modal-title" id="detailLabel">Prediction details</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+  <div class="modal-body" id="detail-body"></div></div></div></div>
+{% endblock %}
+{% block scripts %}<script>
+const PAGE = 15; let offset = 0, total = 0;
+const tbl = document.getElementById("history-table");
+async function load() {
+  tbl.innerHTML = loadingHTML();
+  const risk = document.getElementById("risk-filter").value;
+  try {
+    const d = await fetchJSON(`/api/history?limit=${PAGE}&offset=${offset}${risk ? "&risk=" + encodeURIComponent(risk) : ""}`);
+    total = d.total;
+    document.getElementById("total").textContent = `${d.total} record${d.total === 1 ? "" : "s"}`;
+    document.getElementById("page-info").textContent = d.total ? `Showing ${offset + 1}–${offset + d.items.length} of ${d.total}` : "";
+    document.getElementById("prev").disabled = offset === 0;
+    document.getElementById("next").disabled = offset + PAGE >= d.total;
+    document.getElementById("clear-btn").disabled = !d.total && !risk;
+    if (!d.items.length) {
+      tbl.innerHTML = emptyHTML("inbox", risk ? `No ${risk} predictions` : "No predictions yet", 'Predictions you make on the <a href="/predict">Flood Prediction</a> page are stored here.');
+      return;
+    }
+    let h = `<table class="table table-sm table-hover"><thead><tr><th>#</th><th>Date &amp; time</th><th>Site</th><th>Rain (mm/hr · mm)</th><th>Slope</th><th>Soil · land use</th><th>Risk</th><th class="text-end">Flood prob.</th><th class="text-end">Runoff</th><th class="text-end">Actions</th></tr></thead><tbody>`;
+    d.items.forEach(r => {
+      const i = r.inputs;
+      h += `<tr><td class="tabular">${r.id}</td><td class="small">${esc(localTime(r.created_at))}</td><td class="small">${esc(r.site_name || "–")}</td>
+        <td class="tabular small">${fmt(i.rainfall_intensity_mm_hr, 1)} · ${fmt(i.cumulative_rainfall_mm, 0)}</td><td class="tabular small">${fmt(i.slope_deg, 1)}°</td>
+        <td class="small">${esc(i.soil_type)} · ${esc(i.land_use)}</td><td>${riskBadge(r.risk_level)}</td><td class="text-end tabular">${pct(r.flood_probability)}</td><td class="text-end tabular">${fmt(r.runoff_mm, 1)} mm</td>
+        <td class="text-end text-nowrap"><button class="btn btn-sm btn-outline-light" data-view="${r.id}" aria-label="View prediction ${r.id}"><i class="bi bi-eye"></i></button>
+        <button class="btn btn-sm btn-outline-danger" data-del="${r.id}" aria-label="Delete prediction ${r.id}"><i class="bi bi-trash"></i></button></td></tr>`;
+    });
+    tbl.innerHTML = h + "</tbody></table>";
+  } catch (e) { tbl.innerHTML = errorHTML(e.message); }
+}
+tbl.addEventListener("click", async e => {
+  const del = e.target.closest("[data-del]"), view = e.target.closest("[data-view]");
+  if (del) {
+    del.disabled = true;
+    try { await fetchJSON(`/api/history/${del.dataset.del}`, { method: "DELETE" }); if (offset && offset >= total - 1) offset = Math.max(0, offset - PAGE); load(); }
+    catch (err) { del.disabled = false; tbl.insertAdjacentHTML("afterbegin", errorHTML(err.message)); }
+  }
+  if (view) {
+    const r = await fetchJSON(`/api/history/${view.dataset.view}`);
+    document.getElementById("detail-body").innerHTML = `<div class="d-flex gap-2 align-items-center mb-3">${riskBadge(r.risk_level)}<span class="small text-muted">${esc(localTime(r.created_at))} · ${esc(r.model_name)}</span></div>
+      <p class="small">${esc(r.explanation || "")}</p><div class="row"><div class="col-md-6"><h6>Inputs</h6><table class="table table-sm">${Object.entries(r.inputs).map(([k, v]) => `<tr><td class="small">${esc(prettyFeature(k))}</td><td class="text-end small tabular">${esc(v)}</td></tr>`).join("")}</table></div>
+      <div class="col-md-6"><h6>Probabilities</h6>${RISK_LABELS.map(l => `<div class="prob-row"><span>${l}</span><div class="prob-track"><div class="prob-fill" style="width:${100 * r.probabilities[l]}%;background:${RISK_COLORS[l]}"></div></div><span class="tabular text-end">${pct(r.probabilities[l])}</span></div>`).join("")}
+      <div class="small mt-3">Flood probability <strong>${pct(r.flood_probability)}</strong> · runoff <strong>${fmt(r.runoff_mm, 1)} mm</strong></div></div></div>`;
+    bootstrap.Modal.getOrCreateInstance(document.getElementById("detailModal")).show();
+  }
+});
+document.getElementById("risk-filter").addEventListener("change", () => { offset = 0; load(); });
+document.getElementById("prev").addEventListener("click", () => { offset = Math.max(0, offset - PAGE); load(); });
+document.getElementById("next").addEventListener("click", () => { offset += PAGE; load(); });
+document.getElementById("confirm-clear").addEventListener("click", async () => {
+  await fetchJSON("/api/history", { method: "DELETE" });
+  bootstrap.Modal.getInstance(document.getElementById("confirmModal")).hide();
+  offset = 0; load();
+});
+load();
+</script>{% endblock %}
