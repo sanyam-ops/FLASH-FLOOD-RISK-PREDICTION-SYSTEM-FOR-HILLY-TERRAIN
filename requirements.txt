@@ -13,3 +13,4 @@ Werkzeug==3.1.9
 Jinja2==3.1.6
 # Testing
 pytest==9.2.0
+gunicorn
