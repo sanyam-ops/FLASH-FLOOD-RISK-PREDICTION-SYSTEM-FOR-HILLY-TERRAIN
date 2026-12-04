@@ -1,0 +1,260 @@
+{
+  "inputs": {
+    "basin_slope_pct": 18.736,
+    "channel_slope_pct": 1.908,
+    "elev_mean_m": 2744.051,
+    "relief_m": 148.0,
+    "melton_index": 28.037,
+    "area_km2": 27.865,
+    "drainage_density": 2.933,
+    "hand_p50": 18.0,
+    "twi_p50": 5.083,
+    "sand_pct": 33.88,
+    "clay_pct": 25.063,
+    "ksat_mm_h": 9.89,
+    "rain_max_hourly_p95_mm": 10.972,
+    "rain_max_convective_mm_h": 87.244,
+    "hours_rain_gt20mm": 34.0,
+    "rain_acc_30d_mm": 259.87
+  },
+  "primary_model": "logistic_regression",
+  "risk_level": "Low",
+  "probability": 0.24755003941260265,
+  "predicted_label": "Non-flashy",
+  "models_agree": true,
+  "results": {
+    "logistic_regression": {
+      "model": "Logistic Regression",
+      "probability": 0.24755003941260265,
+      "predicted_class": 0,
+      "predicted_label": "Non-flashy",
+      "risk_level": "Low",
+      "explanation": {
+        "base_value": -1.91996329541598e-16,
+        "units": "log-odds",
+        "contributions": [
+          {
+            "feature": "channel_slope_pct",
+            "label": "Main channel slope",
+            "value": 1.908,
+            "shap": -0.5714319256811095
+          },
+          {
+            "feature": "melton_index",
+            "label": "Melton index",
+            "value": 28.037,
+            "shap": -0.5402898301544901
+          },
+          {
+            "feature": "elev_mean_m",
+            "label": "Mean elevation",
+            "value": 2744.051,
+            "shap": 0.0
+          },
+          {
+            "feature": "basin_slope_pct",
+            "label": "Basin slope",
+            "value": 18.736,
+            "shap": -0.0
+          },
+          {
+            "feature": "relief_m",
+            "label": "Relief",
+            "value": 148.0,
+            "shap": -0.0
+          },
+          {
+            "feature": "drainage_density",
+            "label": "Drainage density",
+            "value": 2.933,
+            "shap": 0.0
+          },
+          {
+            "feature": "hand_p50",
+            "label": "HAND (median)",
+            "value": 18.0,
+            "shap": -0.0
+          },
+          {
+            "feature": "twi_p50",
+            "label": "TWI (median)",
+            "value": 5.083,
+            "shap": 0.0
+          },
+          {
+            "feature": "sand_pct",
+            "label": "Sand content",
+            "value": 33.88,
+            "shap": 0.0
+          },
+          {
+            "feature": "clay_pct",
+            "label": "Clay content",
+            "value": 25.063,
+            "shap": 0.0
+          },
+          {
+            "feature": "ksat_mm_h",
+            "label": "Saturated hydraulic conductivity",
+            "value": 9.89,
+            "shap": -0.0
+          },
+          {
+            "feature": "rain_max_hourly_p95_mm",
+            "label": "Extreme hourly rainfall (P95)",
+            "value": 10.972,
+            "shap": 0.0
+          },
+          {
+            "feature": "rain_max_convective_mm_h",
+            "label": "Peak convective rain intensity",
+            "value": 87.244,
+            "shap": 0.0
+          },
+          {
+            "feature": "hours_rain_gt20mm",
+            "label": "Hours with rain > 20 mm/h",
+            "value": 34.0,
+            "shap": -0.0
+          },
+          {
+            "feature": "rain_acc_30d_mm",
+            "label": "Average 30-day rainfall",
+            "value": 259.87,
+            "shap": 0.0
+          },
+          {
+            "feature": "log_area",
+            "label": "Watershed area (log)",
+            "value": 3.362629788512897,
+            "shap": -0.0
+          },
+          {
+            "feature": "slope_x_rain",
+            "label": "Slope \u00d7 extreme rainfall",
+            "value": 2.05571392,
+            "shap": -0.0
+          }
+        ],
+        "summary": "Main channel slope and Melton index pulled it down."
+      }
+    },
+    "random_forest": {
+      "model": "Random Forest",
+      "probability": 0.12311830761053055,
+      "predicted_class": 0,
+      "predicted_label": "Non-flashy",
+      "risk_level": "Low",
+      "explanation": {
+        "base_value": 0.4967200000000003,
+        "units": "probability",
+        "contributions": [
+          {
+            "feature": "melton_index",
+            "label": "Melton index",
+            "value": 28.037,
+            "shap": -0.10869020055421703
+          },
+          {
+            "feature": "channel_slope_pct",
+            "label": "Main channel slope",
+            "value": 1.908,
+            "shap": -0.10261918845159798
+          },
+          {
+            "feature": "relief_m",
+            "label": "Relief",
+            "value": 148.0,
+            "shap": -0.05290633108346695
+          },
+          {
+            "feature": "basin_slope_pct",
+            "label": "Basin slope",
+            "value": 18.736,
+            "shap": -0.05169804928037285
+          },
+          {
+            "feature": "hand_p50",
+            "label": "HAND (median)",
+            "value": 18.0,
+            "shap": -0.03629639718706986
+          },
+          {
+            "feature": "twi_p50",
+            "label": "TWI (median)",
+            "value": 5.083,
+            "shap": -0.01603656948259806
+          },
+          {
+            "feature": "log_area",
+            "label": "Watershed area (log)",
+            "value": 3.362629788512897,
+            "shap": -0.013718139351051184
+          },
+          {
+            "feature": "drainage_density",
+            "label": "Drainage density",
+            "value": 2.933,
+            "shap": -0.007797878735191585
+          },
+          {
+            "feature": "ksat_mm_h",
+            "label": "Saturated hydraulic conductivity",
+            "value": 9.89,
+            "shap": 0.006782288119458469
+          },
+          {
+            "feature": "clay_pct",
+            "label": "Clay content",
+            "value": 25.063,
+            "shap": 0.006589735632997277
+          },
+          {
+            "feature": "slope_x_rain",
+            "label": "Slope \u00d7 extreme rainfall",
+            "value": 2.05571392,
+            "shap": 0.006321882786167844
+          },
+          {
+            "feature": "hours_rain_gt20mm",
+            "label": "Hours with rain > 20 mm/h",
+            "value": 34.0,
+            "shap": 0.0060236946490510096
+          },
+          {
+            "feature": "elev_mean_m",
+            "label": "Mean elevation",
+            "value": 2744.051,
+            "shap": -0.005988128676307175
+          },
+          {
+            "feature": "rain_max_convective_mm_h",
+            "label": "Peak convective rain intensity",
+            "value": 87.244,
+            "shap": -0.003954885259407123
+          },
+          {
+            "feature": "rain_max_hourly_p95_mm",
+            "label": "Extreme hourly rainfall (P95)",
+            "value": 10.972,
+            "shap": 0.0029835136671269814
+          },
+          {
+            "feature": "rain_acc_30d_mm",
+            "label": "Average 30-day rainfall",
+            "value": 259.87,
+            "shap": -0.002407625307855249
+          },
+          {
+            "feature": "sand_pct",
+            "label": "Sand content",
+            "value": 33.88,
+            "shap": -0.00018941387513604453
+          }
+        ],
+        "summary": "Melton index, main channel slope and relief pulled it down."
+      }
+    }
+  },
+  "disclaimer": "Educational decision-support prototype. Not an official flood warning."
+}
