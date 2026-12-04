@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block heading %}Dashboard{% endblock %}
+{% set lr = metrics.models.logistic_regression %}
+{% set rf = metrics.models.random_forest %}
+{% block content %}
+<div class="row g-3 mb-3">
+  <div class="col-lg-8">
+    <div class="card h-100"><div class="card-body">
+      <h2 class="h5 text-navy mb-2" style="color:var(--navy)">Estimating flash flood risk of mountain watersheds with machine learning</h2>
+      <p class="mb-2">Flash floods rise within minutes to a few hours of intense rain. In hilly terrain, steep slopes, high relief and
+        thin soils move water to streams quickly, so a heavy storm can turn a small creek into a destructive torrent with little warning.</p>
+      <p class="mb-3">This application learns from <strong>{{ meta.data.rows }} real watersheds</strong> in the Colombian Andes whose flash flood history is
+        documented, and estimates whether a watershed with given terrain, drainage, soil and rainfall characteristics is <em>flash flood-prone</em>.
+        Two supervised models are trained and compared: <strong>Logistic Regression</strong> and <strong>Random Forest</strong>.</p>
+      <a href="/predict" class="btn btn-teal me-2"><i class="bi bi-cloud-lightning-rain me-1"></i>Predict risk</a>
+      <a href="/models" class="btn btn-outline-teal"><i class="bi bi-diagram-3 me-1"></i>See model results</a>
+    </div></div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card h-100"><div class="card-header">Objectives</div><div class="card-body">
+      <ul class="mb-0 ps-3">
+        <li>Classify watersheds as flash flood-prone or not, using real labelled data.</li>
+        <li>Report a probability and a risk level (Low → Very High).</li>
+        <li>Show which factors drove each prediction (SHAP).</li>
+        <li>Evaluate honestly with cross-validation and a held-out test set.</li>
+      </ul>
+    </div></div>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-6 col-xl"><div class="card"><div class="card-body kpi"><div class="icon"><i class="bi bi-geo-alt"></i></div>
+    <div><div class="value">{{ meta.data.rows }}</div><div class="label">Real watersheds</div></div></div></div></div>
+  <div class="col-6 col-xl"><div class="card"><div class="card-body kpi"><div class="icon"><i class="bi bi-exclamation-diamond"></i></div>
+    <div><div class="value">{{ summary.class_counts.Flashy }}</div><div class="label">Flash flood-prone (label 1)</div></div></div></div></div>
+  <div class="col-6 col-xl"><div class="card"><div class="card-body kpi"><div class="icon"><i class="bi bi-sliders"></i></div>
+    <div><div class="value">{{ summary.n_features_used }}</div><div class="label">Input features (of {{ summary.n_features_available }})</div></div></div></div></div>
+  <div class="col-6 col-xl"><div class="card"><div class="card-body kpi"><div class="icon"><i class="bi bi-graph-up"></i></div>
+    <div><div class="value">{{ '%.2f' % metrics.models[selected].nested_cv.roc_auc.mean }}</div><div class="label">ROC-AUC, nested CV ({{ model_labels[selected] }})</div></div></div></div></div>
+  <div class="col-12 col-xl"><div class="card"><div class="card-body kpi"><div class="icon"><i class="bi bi-clock-history"></i></div>
+    <div><div class="value" id="kpiPredictions">–</div><div class="label">Predictions saved</div></div></div></div></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-7">
+    <div class="card h-100"><div class="card-header">Model comparison <span class="hint">· repeated 5-fold CV on the training split (mean of 50 folds)</span></div>
+      <div class="card-body"><div class="chart-box"><canvas id="cmpChart"></canvas></div></div></div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card h-100"><div class="card-header">Risk levels of saved predictions</div>
+      <div class="card-body"><div class="chart-box" id="riskBox"><canvas id="riskChart"></canvas></div></div></div>
+  </div>
+</div>
+
+<div class="row g-3">
+  {% for key, m in metrics.models.items() %}
+  <div class="col-md-6">
+    <div class="card h-100"><div class="card-header d-flex justify-content-between align-items-center">
+      <span><i class="bi bi-{{ 'bezier2' if key == 'logistic_regression' else 'tree' }} me-2" style="color:var(--teal)"></i>{{ m.label }}</span>
+      {% if key == selected %}<span class="badge text-bg-success">Selected model</span>{% endif %}
+    </div>
+    <div class="card-body">
+      <table class="table table-sm mb-2">
+        <tbody>
+          <tr><td>ROC-AUC, repeated CV (training split)</td><td class="text-end fw-semibold">{{ '%.3f' % m.cv.roc_auc.mean }} ± {{ '%.3f' % m.cv.roc_auc.std }}</td></tr>
+          <tr><td>ROC-AUC, nested CV (all data)</td><td class="text-end fw-semibold">{{ '%.3f' % m.nested_cv.roc_auc.mean }} ± {{ '%.3f' % m.nested_cv.roc_auc.std }}</td></tr>
+          <tr><td>F1, repeated CV</td><td class="text-end fw-semibold">{{ '%.3f' % m.cv.f1.mean }}</td></tr>
+          <tr><td>Accuracy / ROC-AUC, held-out test (25 watersheds)</td><td class="text-end fw-semibold">{{ '%.3f' % m.test.metrics.accuracy }} / {{ '%.3f' % m.test.metrics.roc_auc }}</td></tr>
+        </tbody>
+      </table>
+      <div class="small-muted">Best hyperparameters: {% for k, v in m.best_params.items() %}<code>{{ k }}={{ v }}</code>{{ ', ' if not loop.last }}{% endfor %}</div>
+    </div></div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const cv = {
+  logistic_regression: {{ metrics.models.logistic_regression.cv | tojson }},
+  random_forest: {{ metrics.models.random_forest.cv | tojson }},
+};
+const keys = ["accuracy", "precision", "recall", "f1", "roc_auc"];
+new Chart(document.getElementById("cmpChart"), {
+  type: "bar",
+  data: {
+    labels: ["Accuracy", "Precision", "Recall", "F1", "ROC-AUC"],
+    datasets: Object.entries(cv).map(([name, m]) => ({
+      label: name === "logistic_regression" ? "Logistic Regression" : "Random Forest",
+      data: keys.map(k => m[k].mean), backgroundColor: MODEL_COLORS[name], borderRadius: 4,
+    })),
+  },
+  options: { scales: { y: { min: 0, max: 1, grid: { color: COLORS.line } }, x: { grid: { display: false } } },
+             plugins: { tooltip: { callbacks: { label: c => `${c.dataset.label}: ${fmt(c.raw)}` } } } },
+});
+
+fetchJSON("/api/history/stats").then(s => {
+  document.getElementById("kpiPredictions").textContent = s.total;
+  const levels = ["Low", "Moderate", "High", "Very High"];
+  if (!s.total) {
+    document.getElementById("riskBox").innerHTML = '<div class="empty"><i class="bi bi-pie-chart"></i>No predictions yet. <a href="/predict">Make the first one</a>.</div>';
+    return;
+  }
+  new Chart(document.getElementById("riskChart"), {
+    type: "doughnut",
+    data: { labels: levels, datasets: [{ data: levels.map(l => s.by_level[l] || 0), backgroundColor: levels.map(l => RISK_COLORS[l]) }] },
+    options: { plugins: { legend: { position: "right" } } },
+  });
+}).catch(e => showError(document.getElementById("riskBox"), e.message));
+</script>
+{% endblock %}

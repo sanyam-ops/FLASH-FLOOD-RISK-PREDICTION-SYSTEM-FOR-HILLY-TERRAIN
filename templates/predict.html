@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}Predict Risk{% endblock %}
+{% block heading %}Predict Flash Flood Risk{% endblock %}
+{% block content %}
+<div class="note mb-3"><i class="bi bi-exclamation-triangle me-1"></i>Educational decision-support prototype trained on 125 Andean watersheds.
+  It estimates whether a watershed is <em>prone</em> to flash floods; it does not forecast a specific flood event and is not an official warning system.</div>
+
+<form id="predictForm" novalidate>
+  <div class="card mb-3"><div class="card-body d-flex flex-wrap gap-2 align-items-center">
+    <span class="small-muted me-1">Fill from:</span>
+    <button type="button" class="btn btn-sm btn-outline-teal" data-fill="flashy"><i class="bi bi-droplet-half me-1"></i>Test watershed (actually flashy)</button>
+    <button type="button" class="btn btn-sm btn-outline-teal" data-fill="non_flashy"><i class="bi bi-droplet me-1"></i>Test watershed (actually non-flashy)</button>
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-fill="median"><i class="bi bi-arrow-counterclockwise me-1"></i>Dataset medians</button>
+    <div class="ms-auto d-flex gap-2 align-items-center">
+      <label for="labelInput" class="small-muted text-nowrap">Name (optional)</label>
+      <input id="labelInput" class="form-control form-control-sm" maxlength="80" placeholder="e.g. Upper creek basin" style="max-width:220px">
+    </div>
+  </div></div>
+
+  <div class="row g-3 mb-3" id="groups">
+    {% set icons = {'Terrain': 'triangle', 'Drainage': 'bezier', 'Soil': 'layers', 'Rainfall': 'cloud-rain-heavy'} %}
+    {% for g in ['Terrain', 'Drainage', 'Soil', 'Rainfall'] %}
+    <div class="col-md-6 col-xxl-3">
+      <div class="card group-card h-100"><div class="card-header"><i class="bi bi-{{ icons[g] }} me-2"></i>{{ g }}</div><div class="card-body">
+        {% for f in meta.features if f.group == g %}
+        <div class="mb-3">
+          <label class="form-label" for="f_{{ f.name }}">{{ f.label }} <span class="small-muted">({{ f.unit }})</span></label>
+          <input type="number" step="any" class="form-control form-control-sm" id="f_{{ f.name }}" name="{{ f.name }}"
+                 value="{{ f.median }}" min="{{ f.limits[0] }}" max="{{ f.limits[1] }}" required aria-describedby="h_{{ f.name }}">
+          <div class="invalid-feedback" id="e_{{ f.name }}"></div>
+          <div class="form-text" id="h_{{ f.name }}">{{ f.help }} Data range {{ '%g' % (f.min|round(2)) }}–{{ '%g' % (f.max|round(2)) }}.</div>
+        </div>
+        {% endfor %}
+      </div></div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="d-flex gap-2 mb-4 align-items-center">
+    <button type="submit" class="btn btn-teal px-4" id="predictBtn">
+      <span class="spinner-border spinner-border-sm me-2 d-none" id="spin" role="status"></span><i class="bi bi-cloud-lightning-rain me-1"></i>Predict risk</button>
+    <span class="small-muted" id="formMsg"></span>
+  </div>
+</form>
+
+<div id="result"></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const META = {{ meta | tojson }};
+const form = document.getElementById("predictForm");
+
+function fill(kind) {
+  META.features.forEach(f => {
+    const v = kind === "median" ? f.median : META.examples[kind].values[f.name];
+    const el = document.getElementById("f_" + f.name); el.value = v; el.classList.remove("is-invalid");
+  });
+  document.getElementById("labelInput").value = kind === "median" ? "" : `Test watershed ${META.examples[kind].id} (actual: ${META.examples[kind].actual})`;
+}
+document.querySelectorAll("[data-fill]").forEach(b => b.addEventListener("click", () => fill(b.dataset.fill)));
+
+function clientValidate() {
+  let ok = true;
+  META.features.forEach(f => {
+    const el = document.getElementById("f_" + f.name), err = document.getElementById("e_" + f.name);
+    const v = el.value.trim() === "" ? NaN : Number(el.value);
+    let msg = "";
+    if (Number.isNaN(v)) msg = "Enter a number.";
+    else if (v < f.limits[0] || v > f.limits[1]) msg = `Must be between ${f.limits[0]} and ${f.limits[1]}.`;
+    el.classList.toggle("is-invalid", !!msg); err.textContent = msg; if (msg) ok = false;
+  });
+  return ok;
+}
+
+function modelCard(name, r, primary) {
+  const ex = r.explanation;
+  const color = RISK_COLORS[r.risk_level];
+  return `<div class="col-lg-6"><div class="card h-100">
+    <div class="card-header d-flex justify-content-between align-items-center"><span>${esc(r.model)}</span>${name === primary ? '<span class="badge text-bg-success">Selected model</span>' : ""}</div>
+    <div class="card-body">
+      <div class="d-flex justify-content-between align-items-end mb-1"><span class="small-muted">Probability of flashy</span><span class="fw-bold fs-5">${pct(r.probability)}</span></div>
+      <div class="prob-bar mb-2"><span style="width:${(100 * r.probability).toFixed(1)}%;background:${color}"></span></div>
+      <div class="mb-3">Risk level <span class="risk-badge ${riskClass(r.risk_level)}">${esc(r.risk_level)}</span> · Class: <strong>${esc(r.predicted_label)}</strong></div>
+      <div class="section-title">Why? SHAP contribution of each feature</div>
+      <p class="small mb-2">${esc(ex.summary)}</p>
+      <div class="chart-box" style="height:${Math.max(160, ex.contributions.filter(i => i.shap !== 0).length * 26 + 60)}px"><canvas id="shap_${name}"></canvas></div>
+      <p class="small-muted mt-2 mb-0">Orange bars raise the risk, teal bars lower it. Units: ${esc(ex.units)}. Baseline (average output) = ${fmt(ex.base_value)}.
+        ${name === "logistic_regression" ? "Features with zero weight were removed by L1 regularisation." : ""}</p>
+    </div></div></div>`;
+}
+
+function renderResult(res) {
+  const box = document.getElementById("result");
+  const p = res.results[res.primary_model];
+  box.innerHTML = `
+    <div class="row g-3 mb-3">
+      <div class="col-lg-4"><div class="risk-panel h-100" style="background:${RISK_COLORS[res.risk_level]}">
+        <div class="small text-uppercase" style="opacity:.85">Predicted flash flood risk</div>
+        <div class="big">${esc(res.risk_level)}</div>
+        <div>${pct(res.probability)} probability of being flash flood-prone</div>
+        <div class="small mt-2" style="opacity:.9">From ${esc(p.model)} (selected model). ${res.models_agree ? "Both models agree on the class." : "The two models disagree on the class: treat this case with extra caution."}</div>
+        ${res.history_id ? `<div class="small mt-2" style="opacity:.9"><i class="bi bi-check2"></i> Saved to history (#${res.history_id})</div>` : ""}
+      </div></div>
+      <div class="col-lg-8"><div class="card h-100"><div class="card-header">Risk scale</div><div class="card-body">
+        <div class="d-flex flex-wrap gap-2 mb-2">${META.risk_bands.map(b => `<span class="risk-badge ${riskClass(b.level)}">${b.level}: ${Math.round(b.from * 100)}–${Math.round(b.to * 100)}%</span>`).join("")}</div>
+        <p class="small mb-1">The risk level is a band of the predicted probability that the watershed belongs to the flashy class. The bands are equal-width and were set before training;
+          they are a communication aid, not separately validated thresholds.</p>
+        <p class="small-muted mb-0">${esc(res.disclaimer)}</p>
+      </div></div></div>
+    </div>
+    <div class="row g-3 mb-3">${Object.entries(res.results).map(([n, r]) => modelCard(n, r, res.primary_model)).join("")}</div>`;
+  Object.entries(res.results).forEach(([n, r]) => {
+    const c = r.explanation.contributions.filter(i => i.shap !== 0);
+    signedBarChart(document.getElementById("shap_" + n), c.map(i => `${i.label} = ${fmt(i.value, 2)}`), c.map(i => i.shap), { xTitle: `SHAP value (${r.explanation.units})` });
+  });
+  box.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const msg = document.getElementById("formMsg");
+  msg.textContent = "";
+  if (!clientValidate()) { msg.textContent = "Please fix the highlighted fields."; return; }
+  const payload = { label: document.getElementById("labelInput").value };
+  META.features.forEach(f => payload[f.name] = Number(document.getElementById("f_" + f.name).value));
+  const btn = document.getElementById("predictBtn"), spin = document.getElementById("spin");
+  btn.disabled = true; spin.classList.remove("d-none");
+  try {
+    const res = await fetchJSON("/api/predict", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    renderResult(res);
+  } catch (err) {
+    if (err.data && err.data.fields) {
+      Object.entries(err.data.fields).forEach(([k, v]) => {
+        const el = document.getElementById("f_" + k);
+        if (el) { el.classList.add("is-invalid"); document.getElementById("e_" + k).textContent = v; }
+      });
+    }
+    msg.textContent = err.message;
+  } finally { btn.disabled = false; spin.classList.add("d-none"); }
+});
+</script>
+{% endblock %}

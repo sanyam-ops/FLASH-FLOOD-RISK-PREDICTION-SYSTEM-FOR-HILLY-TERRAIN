@@ -1,0 +1,344 @@
+{
+ "project": "Flash Flood Risk for Hilly Terrain",
+ "trained_at": "2026-12-02T20:55:53+00:00",
+ "selected_model": "logistic_regression",
+ "models": {
+  "logistic_regression": {
+   "label": "Logistic Regression",
+   "file": "logistic_regression.joblib",
+   "best_params": {
+    "C": 0.1,
+    "l1_ratio": 1.0
+   }
+  },
+  "random_forest": {
+   "label": "Random Forest",
+   "file": "random_forest.joblib",
+   "best_params": {
+    "max_depth": 3,
+    "max_features": "sqrt",
+    "min_samples_leaf": 5,
+    "n_estimators": 500
+   }
+  }
+ },
+ "features": [
+  {
+   "name": "basin_slope_pct",
+   "label": "Basin slope",
+   "unit": "%",
+   "group": "Terrain",
+   "help": "Average slope of the whole watershed.",
+   "min": 12.53731399774551,
+   "max": 45.29723823070526,
+   "median": 25.573,
+   "limits": [
+    0,
+    150
+   ]
+  },
+  {
+   "name": "channel_slope_pct",
+   "label": "Main channel slope",
+   "unit": "%",
+   "group": "Terrain",
+   "help": "Slope of the main stream channel.",
+   "min": 0.4611594891641628,
+   "max": 22.86147667688496,
+   "median": 7.193,
+   "limits": [
+    0,
+    100
+   ]
+  },
+  {
+   "name": "elev_mean_m",
+   "label": "Mean elevation",
+   "unit": "m",
+   "group": "Terrain",
+   "help": "Average height of the watershed above sea level.",
+   "min": 274.1272888183594,
+   "max": 3077.8427734375,
+   "median": 1989.573,
+   "limits": [
+    0,
+    6000
+   ]
+  },
+  {
+   "name": "relief_m",
+   "label": "Relief",
+   "unit": "m",
+   "group": "Terrain",
+   "help": "Highest point minus lowest point of the watershed.",
+   "min": 81.0,
+   "max": 2739.0,
+   "median": 976.0,
+   "limits": [
+    0,
+    6000
+   ]
+  },
+  {
+   "name": "melton_index",
+   "label": "Melton index",
+   "unit": "m/km",
+   "group": "Terrain",
+   "help": "Relief divided by the square root of area: a ruggedness index.",
+   "min": 23.48870215615606,
+   "max": 603.9713787796117,
+   "median": 192.118,
+   "limits": [
+    0,
+    2000
+   ]
+  },
+  {
+   "name": "area_km2",
+   "label": "Watershed area",
+   "unit": "km\u00b2",
+   "group": "Drainage",
+   "help": "Size of the area that drains to the outlet.",
+   "min": 2.121124701705932,
+   "max": 265.3196196057892,
+   "median": 32.284,
+   "limits": [
+    0.01,
+    5000
+   ]
+  },
+  {
+   "name": "drainage_density",
+   "label": "Drainage density",
+   "unit": "km/km\u00b2",
+   "group": "Drainage",
+   "help": "Total stream length divided by area.",
+   "min": 2.425067226165428,
+   "max": 4.241181642663414,
+   "median": 2.846,
+   "limits": [
+    0,
+    20
+   ]
+  },
+  {
+   "name": "hand_p50",
+   "label": "HAND (median)",
+   "unit": "m",
+   "group": "Drainage",
+   "help": "Median Height Above Nearest Drainage: how high land sits above streams.",
+   "min": 9.0,
+   "max": 86.0,
+   "median": 31.0,
+   "limits": [
+    0,
+    1000
+   ]
+  },
+  {
+   "name": "twi_p50",
+   "label": "TWI (median)",
+   "unit": "-",
+   "group": "Drainage",
+   "help": "Median Topographic Wetness Index: tendency of land to collect water.",
+   "min": 4.331165224606671,
+   "max": 5.429777535577487,
+   "median": 4.737,
+   "limits": [
+    0,
+    30
+   ]
+  },
+  {
+   "name": "sand_pct",
+   "label": "Sand content",
+   "unit": "%",
+   "group": "Soil",
+   "help": "Sand fraction of the soil.",
+   "min": 27.5,
+   "max": 42.1675,
+   "median": 32.771,
+   "limits": [
+    0,
+    100
+   ]
+  },
+  {
+   "name": "clay_pct",
+   "label": "Clay content",
+   "unit": "%",
+   "group": "Soil",
+   "help": "Clay fraction of the soil.",
+   "min": 11.80666666666667,
+   "max": 43.64736842105263,
+   "median": 25.564,
+   "limits": [
+    0,
+    100
+   ]
+  },
+  {
+   "name": "ksat_mm_h",
+   "label": "Saturated hydraulic conductivity",
+   "unit": "mm/h",
+   "group": "Soil",
+   "help": "How fast water infiltrates saturated soil.",
+   "min": 1.78,
+   "max": 24.91,
+   "median": 9.27,
+   "limits": [
+    0,
+    500
+   ]
+  },
+  {
+   "name": "rain_max_hourly_p95_mm",
+   "label": "Extreme hourly rainfall (P95)",
+   "unit": "mm",
+   "group": "Rainfall",
+   "help": "95th percentile of the daily maximum hourly rainfall (radar).",
+   "min": 3.60176913589239,
+   "max": 22.37908733487128,
+   "median": 9.007,
+   "limits": [
+    0,
+    300
+   ]
+  },
+  {
+   "name": "rain_max_convective_mm_h",
+   "label": "Peak convective rain intensity",
+   "unit": "mm/h",
+   "group": "Rainfall",
+   "help": "Maximum rain rate seen in a convective storm.",
+   "min": 32.24998989701271,
+   "max": 103.8553455471992,
+   "median": 78.984,
+   "limits": [
+    0,
+    500
+   ]
+  },
+  {
+   "name": "hours_rain_gt20mm",
+   "label": "Hours with rain > 20 mm/h",
+   "unit": "hours",
+   "group": "Rainfall",
+   "help": "Count of very intense rainfall hours in the radar record.",
+   "min": 3.0,
+   "max": 267.0,
+   "median": 24.0,
+   "limits": [
+    0,
+    10000
+   ]
+  },
+  {
+   "name": "rain_acc_30d_mm",
+   "label": "Average 30-day rainfall",
+   "unit": "mm",
+   "group": "Rainfall",
+   "help": "Average accumulated rainfall over 30 days.",
+   "min": 84.14457236420336,
+   "max": 499.3263183627333,
+   "median": 231.324,
+   "limits": [
+    0,
+    5000
+   ]
+  }
+ ],
+ "engineered_features": {
+  "log_area": "log(1 + watershed area)",
+  "slope_x_rain": "Basin slope \u00d7 extreme hourly rainfall / 100"
+ },
+ "target": {
+  "name": "flashy",
+  "classes": [
+   "Non-flashy",
+   "Flashy"
+  ]
+ },
+ "risk_bands": [
+  {
+   "from": 0.0,
+   "to": 0.25,
+   "level": "Low"
+  },
+  {
+   "from": 0.25,
+   "to": 0.5,
+   "level": "Moderate"
+  },
+  {
+   "from": 0.5,
+   "to": 0.75,
+   "level": "High"
+  },
+  {
+   "from": 0.75,
+   "to": 1.0,
+   "level": "Very High"
+  }
+ ],
+ "examples": {
+  "flashy": {
+   "id": "10",
+   "actual": "Flashy",
+   "values": {
+    "basin_slope_pct": 41.591,
+    "channel_slope_pct": 22.861,
+    "elev_mean_m": 1369.553,
+    "relief_m": 1317.0,
+    "melton_index": 459.24,
+    "area_km2": 8.224,
+    "drainage_density": 2.869,
+    "hand_p50": 72.0,
+    "twi_p50": 4.39,
+    "sand_pct": 31.468,
+    "clay_pct": 29.552,
+    "ksat_mm_h": 6.61,
+    "rain_max_hourly_p95_mm": 22.379,
+    "rain_max_convective_mm_h": 93.405,
+    "hours_rain_gt20mm": 255.0,
+    "rain_acc_30d_mm": 479.25
+   }
+  },
+  "non_flashy": {
+   "id": "Amalfi5",
+   "actual": "Non-flashy",
+   "values": {
+    "basin_slope_pct": 18.736,
+    "channel_slope_pct": 1.908,
+    "elev_mean_m": 2744.051,
+    "relief_m": 148.0,
+    "melton_index": 28.037,
+    "area_km2": 27.865,
+    "drainage_density": 2.933,
+    "hand_p50": 18.0,
+    "twi_p50": 5.083,
+    "sand_pct": 33.88,
+    "clay_pct": 25.063,
+    "ksat_mm_h": 9.89,
+    "rain_max_hourly_p95_mm": 10.972,
+    "rain_max_convective_mm_h": 87.244,
+    "hours_rain_gt20mm": 34.0,
+    "rain_acc_30d_mm": 259.87
+   }
+  }
+ },
+ "data": {
+  "rows": 125,
+  "train": 100,
+  "test": 25,
+  "source_doi": "10.5281/zenodo.22099657"
+ },
+ "versions": {
+  "python": "3.13.18",
+  "scikit-learn": "1.9.1",
+  "pandas": "3.1.2",
+  "numpy": "2.5.5",
+  "shap": "0.54.1"
+ },
+ "random_state": 42
+}

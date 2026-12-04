@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}About & Method{% endblock %}
+{% block heading %}About &amp; Method{% endblock %}
+{% block content %}
+<div class="row g-3 mb-3">
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header">Problem statement</div><div class="card-body small">
+    <p>Flash floods in mountainous regions develop within minutes to hours of intense rainfall and are among the deadliest hydrological hazards.
+      Whether a watershed tends to produce them depends on its terrain (slope, relief, ruggedness), drainage network, soils and rainfall regime.</p>
+    <p class="mb-0">This project builds a supervised classifier that, given these characteristics, estimates the probability that a watershed is
+      <strong>flash flood-prone</strong>, expresses it as a risk level, and explains which factors drove the estimate.</p>
+  </div></div></div>
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header">Objectives</div><div class="card-body small">
+    <ol class="mb-0 ps-3">
+      <li>Use real, documented, openly licensed labelled data from hilly terrain.</li>
+      <li>Build a leak-free preprocessing pipeline (validation, imputation, outlier treatment, engineering, scaling).</li>
+      <li>Train, tune and compare two supervised models: Logistic Regression and Random Forest.</li>
+      <li>Evaluate with repeated CV, nested CV and a held-out test set; select the model without using the test set.</li>
+      <li>Explain predictions with SHAP, coefficients and permutation importance.</li>
+      <li>Serve the trained pipelines through a Flask web app with prediction history in SQLite.</li>
+    </ol>
+  </div></div></div>
+</div>
+
+<div class="card mb-3"><div class="card-header">Methodology</div><div class="card-body">
+  <div class="row g-3 small">
+    {% set steps = [
+      ('download', 'Data', 'Zenodo dataset of ' ~ meta.data.rows ~ ' watersheds, CC BY 4.0. Label: documented flash flood events 2012–2022 vs randomly chosen watersheds.'),
+      ('funnel', 'Preprocess', 'Validate, clean, select 16 features, stratified 80/20 split, engineer 2 features, impute, clip outliers, scale.'),
+      ('sliders', 'Tune', 'GridSearchCV on the training split, 5-fold × 3 repeats, optimising ROC-AUC.'),
+      ('clipboard-data', 'Evaluate', 'Repeated CV (50 folds), nested CV (10 outer folds), held-out test with bootstrap CI, calibration.'),
+      ('lightbulb', 'Explain', 'SHAP (Tree / Linear), L1 coefficients, permutation and Gini importance.'),
+      ('globe', 'Deploy', 'Saved joblib pipelines loaded by Flask; JSON API; SQLite history; Chart.js charts.')] %}
+    {% for icon, title, text in steps %}
+    <div class="col-md-4 col-xl-2"><div class="h-100 p-3 rounded" style="background:#f8fafc;border:1px solid var(--line)">
+      <div class="fw-semibold mb-1" style="color:var(--navy)"><i class="bi bi-{{ icon }} me-1" style="color:var(--teal)"></i>{{ loop.index }}. {{ title }}</div>{{ text }}</div></div>
+    {% endfor %}
+  </div>
+</div></div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-4"><div class="card h-100"><div class="card-header">Technologies</div><div class="card-body small">
+    <table class="table table-sm mb-0"><tbody>
+      <tr><td>Language</td><td>Python {{ meta.versions.python }}</td></tr>
+      <tr><td>Machine learning</td><td>scikit-learn {{ meta.versions['scikit-learn'] }}</td></tr>
+      <tr><td>Data</td><td>pandas {{ meta.versions.pandas }}, NumPy {{ meta.versions.numpy }}</td></tr>
+      <tr><td>Explainability</td><td>SHAP {{ meta.versions.shap }}</td></tr>
+      <tr><td>Static plots</td><td>Matplotlib, Seaborn</td></tr>
+      <tr><td>Backend</td><td>Flask, SQLite, Joblib</td></tr>
+      <tr><td>Frontend</td><td>HTML5, CSS3, JavaScript, Bootstrap 5, Chart.js 4</td></tr>
+      <tr><td>Testing</td><td>pytest, Playwright (screenshots)</td></tr>
+    </tbody></table>
+  </div></div></div>
+  <div class="col-lg-8"><div class="card h-100"><div class="card-header">Limitations</div><div class="card-body small">
+    <ul class="mb-0 ps-3">
+      <li><strong>Small sample.</strong> 125 watersheds; the 25-watershed test set gives wide confidence intervals. Nested CV is the more reliable estimate.</li>
+      <li><strong>One region.</strong> All watersheds are in the Aburrá Valley area of the Colombian Andes. Results may not transfer to the Himalaya, Western Ghats or other ranges without retraining on local data.</li>
+      <li><strong>Susceptibility, not forecasting.</strong> The label says whether a watershed has a documented flash flood history, not whether a flood will happen on a given day. The rainfall features are long-term radar statistics, not a live forecast.</li>
+      <li><strong>Label noise.</strong> "Non-flashy" watersheds were randomly selected and had no documented event; some may simply have had unreported floods.</li>
+      <li><strong>Probability bands.</strong> Low / Moderate / High / Very High are equal-width bands of the predicted probability for communication. Calibration was checked on out-of-fold predictions but with little data.</li>
+      <li><strong>Feature choice.</strong> The 16 inputs were chosen by hydrological reasoning after an exploratory look at the whole dataset, which can bias estimates slightly upward.</li>
+      <li><strong>Not validated for operational use.</strong> This is an educational prototype, not an official early-warning system.</li>
+    </ul>
+  </div></div></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8"><div class="card h-100"><div class="card-header">References</div><div class="card-body small">
+    <ol class="mb-0 ps-3">
+      <li>Martinez, L., Velásquez, N., Carvajal, L. F. (2026). Dataset used for the analysis of the work titled: Identifying flash flood-prone watersheds using geomorphological and radar-derived rainfall features: a case study in Antioquia, Colombia [Data set]. Zenodo. <a href="https://doi.org/10.5281/zenodo.22099657" target="_blank" rel="noopener">doi:10.5281/zenodo.22099657</a></li>
+      <li>Rodríguez Martinez, L., Velásquez, N., Carvajal-Serna, L. F., Coy Pertuz, M. M. (2026). Identifying flash flood-prone watersheds using geomorphological and radar-derived rainfall features: a case study in Antioquia, Colombia. <em>Natural Hazards</em>. <a href="https://doi.org/10.1007/s11069-026-08396-z" target="_blank" rel="noopener">doi:10.1007/s11069-026-08396-z</a></li>
+      <li>Breiman, L. (2001). Random forests. <em>Machine Learning</em>, 45(1), 5–32.</li>
+      <li>Tibshirani, R. (1996). Regression shrinkage and selection via the lasso. <em>Journal of the Royal Statistical Society: Series B</em>, 58(1), 267–288.</li>
+      <li>Hosmer, D. W., Lemeshow, S., Sturdivant, R. X. (2013). <em>Applied Logistic Regression</em> (3rd ed.). Wiley.</li>
+      <li>Lundberg, S. M., Lee, S.-I. (2017). A unified approach to interpreting model predictions. <em>Advances in Neural Information Processing Systems 30</em>.</li>
+      <li>Lundberg, S. M., et al. (2020). From local explanations to global understanding with explainable AI for trees. <em>Nature Machine Intelligence</em>, 2, 56–67.</li>
+      <li>Pedregosa, F., et al. (2011). Scikit-learn: Machine learning in Python. <em>Journal of Machine Learning Research</em>, 12, 2825–2830.</li>
+      <li>Cawley, G. C., Talbot, N. L. C. (2010). On over-fitting in model selection and subsequent selection bias in performance evaluation. <em>Journal of Machine Learning Research</em>, 11, 2079–2107.</li>
+      <li>Melton, M. A. (1965). The geomorphic and paleoclimatic significance of alluvial deposits in southern Arizona. <em>Journal of Geology</em>, 73(1), 1–38.</li>
+      <li>Rennó, C. D., et al. (2008). HAND, a new terrain descriptor using SRTM-DEM: Mapping terra-firme rainforest environments in Amazonia. <em>Remote Sensing of Environment</em>, 112(9), 3469–3481.</li>
+      <li>Beven, K. J., Kirkby, M. J. (1979). A physically based, variable contributing area model of basin hydrology. <em>Hydrological Sciences Bulletin</em>, 24(1), 43–69.</li>
+    </ol>
+  </div></div></div>
+  <div class="col-lg-4"><div class="card mb-3"><div class="card-header">Developer</div><div class="card-body small">
+      <div class="fw-semibold">{{ developer.name }}</div>
+      <div>{{ developer.programme }}</div>
+      <div class="small-muted">{{ developer.project_type }}</div>
+    </div></div>
+    <div class="card"><div class="card-header">Data licence &amp; attribution</div><div class="card-body small">
+      Data © the dataset authors, used under <a href="{{ dataset_info.license_url }}" target="_blank" rel="noopener">CC BY 4.0</a>. Column names were translated from Spanish
+      and 16 of the 54 variables were selected; no values were altered.
+    </div></div>
+  </div>
+</div>
+{% endblock %}

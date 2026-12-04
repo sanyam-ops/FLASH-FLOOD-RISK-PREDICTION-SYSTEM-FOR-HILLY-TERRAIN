@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}Dataset{% endblock %}
+{% block heading %}Dataset{% endblock %}
+{% block content %}
+<div class="row g-3 mb-3">
+  <div class="col-lg-8">
+    <div class="card h-100"><div class="card-header"><i class="bi bi-database me-2" style="color:var(--teal)"></i>Data source</div>
+      <div class="card-body">
+        <p class="mb-2"><strong>{{ dataset_info.name }}</strong></p>
+        <dl class="row mb-0 small">
+          <dt class="col-sm-3">Authors</dt><dd class="col-sm-9">{{ dataset_info.authors }}</dd>
+          <dt class="col-sm-3">Repository</dt><dd class="col-sm-9">{{ dataset_info.repository }}, DOI <a href="{{ dataset_info.url }}" target="_blank" rel="noopener">{{ dataset_info.doi }}</a> ({{ dataset_info.published }})</dd>
+          <dt class="col-sm-3">Licence</dt><dd class="col-sm-9"><a href="{{ dataset_info.license_url }}" target="_blank" rel="noopener">{{ dataset_info.license }}</a></dd>
+          <dt class="col-sm-3">Related paper</dt><dd class="col-sm-9">{{ dataset_info.paper }}</dd>
+          <dt class="col-sm-3">Region</dt><dd class="col-sm-9">{{ dataset_info.region }}</dd>
+          <dt class="col-sm-3">Unit</dt><dd class="col-sm-9">{{ dataset_info.unit_of_analysis }}</dd>
+          <dt class="col-sm-3">Label</dt><dd class="col-sm-9">{{ dataset_info.label }}</dd>
+        </dl>
+      </div></div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card h-100"><div class="card-header">Data quality checks</div><div class="card-body">
+      <table class="table table-sm mb-3"><tbody>
+        <tr><td>Rows × columns (raw)</td><td class="text-end fw-semibold">{{ summary.validation.rows }} × {{ summary.validation.columns }}</td></tr>
+        <tr><td>Missing values</td><td class="text-end fw-semibold">{{ summary.validation.missing_values }}</td></tr>
+        <tr><td>Duplicate rows / IDs</td><td class="text-end fw-semibold">{{ summary.validation.duplicate_rows }} / {{ summary.validation.duplicate_ids }}</td></tr>
+        <tr><td>Negative (impossible) values</td><td class="text-end fw-semibold">{{ summary.validation.negative_values }}</td></tr>
+        <tr><td>Rows after cleaning</td><td class="text-end fw-semibold">{{ summary.rows_after_cleaning }}</td></tr>
+      </tbody></table>
+      <div class="chart-box sm"><canvas id="classChart"></canvas></div>
+    </div></div>
+  </div>
+</div>
+
+<div class="card mb-3"><div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+  <span>Data preview <span class="hint">· the 16 features used by the models, all {{ summary.rows_after_cleaning }} rows</span></span>
+  <input type="search" id="rowFilter" class="form-control form-control-sm" style="max-width:220px" placeholder="Filter by watershed ID" aria-label="Filter rows">
+</div>
+  <div class="card-body p-0"><div class="table-scroll" id="previewBox"><div class="empty"><div class="spinner-border text-secondary"></div></div></div></div>
+</div>
+
+<div class="card mb-3"><div class="card-header">Descriptive statistics <span class="hint">· IQR outliers = values outside Q1 − 1.5·IQR … Q3 + 1.5·IQR</span></div>
+  <div class="card-body p-0"><div class="table-responsive">
+    <table class="table table-sm table-hover mb-0">
+      <thead><tr><th>Feature</th><th class="text-end">Mean</th><th class="text-end">Std</th><th class="text-end">Min</th><th class="text-end">Median</th><th class="text-end">Max</th><th class="text-end">Skew</th><th class="text-end">Missing</th><th class="text-end">IQR outliers</th><th class="text-end">Corr. with label</th></tr></thead>
+      <tbody>
+      {% for f in meta.features %}{% set d = summary.describe[f.name] %}
+        <tr><td>{{ f.label }} <span class="small-muted">({{ f.unit }})</span></td>
+          <td class="text-end">{{ '%.2f' % d['mean'] }}</td><td class="text-end">{{ '%.2f' % d['std'] }}</td>
+          <td class="text-end">{{ '%.2f' % d['min'] }}</td><td class="text-end">{{ '%.2f' % d['50%'] }}</td><td class="text-end">{{ '%.2f' % d['max'] }}</td>
+          <td class="text-end">{{ '%.2f' % d['skew'] }}</td><td class="text-end">{{ summary.missing_by_column[f.name] }}</td>
+          <td class="text-end">{{ summary.iqr_outliers[f.name] }}</td><td class="text-end">{{ '%.2f' % summary.target_correlation[f.name] }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-6">
+    <div class="card h-100"><div class="card-header d-flex justify-content-between align-items-center gap-2">
+      <span>Distribution by class</span>
+      <select id="featSelect" class="form-select form-select-sm" style="max-width:240px" aria-label="Feature">
+        {% for f in meta.features %}<option value="{{ f.name }}" {{ 'selected' if f.name == 'channel_slope_pct' }}>{{ f.label }}</option>{% endfor %}
+      </select></div>
+      <div class="card-body"><div class="chart-box"><canvas id="histChart"></canvas></div></div></div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card h-100"><div class="card-header">Correlation of each feature with the flashy label <span class="hint">· Pearson r</span></div>
+      <div class="card-body"><div class="chart-box"><canvas id="corrChart"></canvas></div></div></div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card h-100"><div class="card-header">Correlation heatmap</div>
+      <div class="card-body"><img class="figure-img" src="/figures/correlation_heatmap.png" alt="Correlation heatmap of the 16 features and the label" loading="lazy"></div></div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card h-100"><div class="card-header">PCA projection <span class="hint">· exploration only, not used by the models</span></div>
+      <div class="card-body"><div class="chart-box lg"><canvas id="pcaChart"></canvas></div>
+        <p class="small-muted mt-2 mb-0">PC1 and PC2 explain {{ '%.1f' % (summary.pca.explained_variance_ratio[0]*100) }}% and {{ '%.1f' % (summary.pca.explained_variance_ratio[1]*100) }}% of the variance of the standardised features.</p></div></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const META = {{ meta | tojson }};
+const SUMMARY_CORR = {{ summary.target_correlation | tojson }};
+const PCA_POINTS = {{ summary.pca.points | tojson }};
+const CLASS_COUNTS = {{ summary.class_counts | tojson }};
+const LABELS = Object.fromEntries(META.features.map(f => [f.name, f.label]));
+let ROWS = null, COLS = null, hist = null;
+
+new Chart(document.getElementById("classChart"), {
+  type: "bar",
+  data: { labels: ["Non-flashy", "Flashy"], datasets: [{ data: [CLASS_COUNTS["Non-flashy"], CLASS_COUNTS["Flashy"]], backgroundColor: [COLORS.teal, COLORS.orange], borderRadius: 4 }] },
+  options: { plugins: { legend: { display: false }, title: { display: true, text: "Class balance" } }, scales: { y: { beginAtZero: true } } },
+});
+
+const corrSorted = Object.entries(SUMMARY_CORR).sort((a, b) => b[1] - a[1]);
+signedBarChart(document.getElementById("corrChart"), corrSorted.map(e => LABELS[e[0]]), corrSorted.map(e => e[1]), { xTitle: "Pearson r with label (1 = flashy)" });
+
+new Chart(document.getElementById("pcaChart"), {
+  type: "scatter",
+  data: { datasets: [0, 1].map(c => ({
+    label: c ? "Flashy" : "Non-flashy", backgroundColor: c ? COLORS.orange : COLORS.teal,
+    data: PCA_POINTS.filter(p => p.label === c).map(p => ({ x: p.x, y: p.y, id: p.id })),
+  })) },
+  options: { scales: { x: { title: { display: true, text: "PC1" } }, y: { title: { display: true, text: "PC2" } } },
+             plugins: { tooltip: { callbacks: { label: c => `Watershed ${c.raw.id}` } } } },
+});
+
+function renderPreview(filter = "") {
+  const box = document.getElementById("previewBox");
+  const f = filter.trim().toLowerCase();
+  const rows = ROWS.filter(r => !f || String(r[0]).toLowerCase().includes(f));
+  if (!rows.length) { box.innerHTML = '<div class="empty"><i class="bi bi-search"></i>No watershed matches that ID.</div>'; return; }
+  const head = COLS.map(c => `<th>${esc(c === "watershed_id" ? "ID" : c === "flashy" ? "Label" : LABELS[c])}</th>`).join("");
+  const body = rows.map(r => "<tr>" + r.map((v, i) => {
+    if (COLS[i] === "flashy") return `<td><span class="badge ${v ? "text-bg-warning" : "text-bg-light"}">${v ? "Flashy" : "Non-flashy"}</span></td>`;
+    return `<td>${esc(v)}</td>`;
+  }).join("") + "</tr>").join("");
+  box.innerHTML = `<table class="table table-sm table-striped mb-0"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+}
+
+function renderHist(feature) {
+  const idx = COLS.indexOf(feature), yIdx = COLS.indexOf("flashy");
+  const vals = ROWS.map(r => r[idx]);
+  const min = Math.min(...vals), max = Math.max(...vals), bins = 12, w = (max - min) / bins || 1;
+  const counts = [new Array(bins).fill(0), new Array(bins).fill(0)];
+  ROWS.forEach(r => { const b = Math.min(bins - 1, Math.floor((r[idx] - min) / w)); counts[r[yIdx]][b]++; });
+  const labels = [...Array(bins).keys()].map(i => fmt(min + (i + 0.5) * w, 1));
+  const data = { labels, datasets: [
+    { label: "Non-flashy", data: counts[0], backgroundColor: COLORS.teal },
+    { label: "Flashy", data: counts[1], backgroundColor: COLORS.orange } ] };
+  if (hist) hist.destroy();
+  hist = new Chart(document.getElementById("histChart"), { type: "bar", data,
+    options: { scales: { x: { title: { display: true, text: LABELS[feature] + " (bin centre)" } }, y: { title: { display: true, text: "Watersheds" }, beginAtZero: true } } } });
+}
+
+fetchJSON("/api/dataset/rows").then(d => {
+  ROWS = d.rows; COLS = d.columns;
+  renderPreview(); renderHist(document.getElementById("featSelect").value);
+}).catch(e => showError(document.getElementById("previewBox"), e.message));
+document.getElementById("featSelect").addEventListener("change", e => renderHist(e.target.value));
+document.getElementById("rowFilter").addEventListener("input", e => renderPreview(e.target.value));
+</script>
+{% endblock %}

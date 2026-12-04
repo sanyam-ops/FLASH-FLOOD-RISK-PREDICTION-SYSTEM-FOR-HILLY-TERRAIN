@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}Models & Evaluation{% endblock %}
+{% block heading %}Models &amp; Evaluation{% endblock %}
+{% set sel = metrics.selected_model %}
+{% block content %}
+<div class="note note-info mb-3">
+  <i class="bi bi-check2-circle me-1"></i><strong>Model selection rule:</strong> {{ metrics.selection_rule }}
+  Selected: <strong>{{ model_labels[sel] }}</strong>. ROC-AUC is used rather than accuracy because it measures how well the model ranks flashy
+  above non-flashy watersheds at every threshold, and it is not distorted by the class ratio. The test set was not used for selection.
+</div>
+
+<div class="row g-3 mb-3">
+{% for key, m in metrics.models.items() %}
+  {% set t = m.test.metrics %}
+  <div class="col-xl-6">
+    <div class="card h-100">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-{{ 'bezier2' if key == 'logistic_regression' else 'tree' }} me-2" style="color:var(--teal)"></i>{{ m.label }}</span>
+        {% if key == sel %}<span class="badge text-bg-success">Selected</span>{% endif %}
+      </div>
+      <div class="card-body">
+        {% if key == 'logistic_regression' %}
+        <p class="small">A linear model of the log-odds: <code>log(p / (1 − p)) = b₀ + Σ bᵢ·xᵢ</code>, passed through the sigmoid to get a probability.
+          Regularisation strength <code>C</code> and the penalty type (L2 = ridge, L1 = lasso, which can set coefficients to exactly zero) were tuned.</p>
+        {% else %}
+        <p class="small">An ensemble of decision trees, each trained on a bootstrap sample of the watersheds and a random subset of features at every split
+          (bagging). The forest averages the trees' class probabilities. Number of trees, depth, leaf size and features per split were tuned.</p>
+        {% endif %}
+
+        <div class="section-title">Hyperparameter tuning · GridSearchCV ({{ m.grid_size }} combinations × 15 folds)</div>
+        <div class="small mb-2">Best: {% for k, v in m.best_params.items() %}<code>{{ k }}={{ v }}</code>{{ ', ' if not loop.last }}{% endfor %}
+          (CV ROC-AUC {{ '%.3f' % m.tuning_best_auc }})</div>
+        <div class="table-responsive mb-3"><table class="table table-sm mb-0">
+          <thead><tr><th>Rank</th><th>Parameters</th><th class="text-end">ROC-AUC</th></tr></thead>
+          <tbody>{% for r in m.tuning_top10[:5] %}<tr><td>{{ loop.index }}</td>
+            <td class="small">{% for k, v in r.params.items() %}{{ k }}={{ v }}{{ ', ' if not loop.last }}{% endfor %}</td>
+            <td class="text-end">{{ '%.3f' % r.mean_auc }} ± {{ '%.3f' % r.std_auc }}</td></tr>{% endfor %}</tbody>
+        </table></div>
+
+        <div class="section-title">Performance</div>
+        <div class="table-responsive"><table class="table table-sm">
+          <thead><tr><th>Metric</th><th class="text-end">Repeated CV<br><span class="small-muted">train, 50 folds</span></th><th class="text-end">Nested CV<br><span class="small-muted">all data, 10 folds</span></th><th class="text-end">Held-out test<br><span class="small-muted">25 watersheds</span></th></tr></thead>
+          <tbody>
+            {% for k, lab in [('accuracy','Accuracy'),('precision','Precision'),('recall','Recall'),('f1','F1-score'),('roc_auc','ROC-AUC')] %}
+            <tr><td>{{ lab }}</td><td class="text-end">{{ '%.3f' % m.cv[k].mean }} ± {{ '%.3f' % m.cv[k].std }}</td>
+              <td class="text-end">{{ '%.3f' % m.nested_cv[k].mean }} ± {{ '%.3f' % m.nested_cv[k].std }}</td><td class="text-end fw-semibold">{{ '%.3f' % t[k] }}</td></tr>
+            {% endfor %}
+            <tr><td>Average precision</td><td class="text-end">{{ '%.3f' % m.cv.average_precision.mean }}</td><td class="text-end">–</td><td class="text-end fw-semibold">{{ '%.3f' % t.average_precision }}</td></tr>
+            <tr><td>Brier score (lower is better)</td><td class="text-end">{{ '%.3f' % m.calibration_oof.brier }} <span class="small-muted">OOF</span></td><td class="text-end">–</td><td class="text-end fw-semibold">{{ '%.3f' % t.brier }}</td></tr>
+          </tbody>
+        </table></div>
+        {% set h = m.repeated_holdout %}
+        <p class="small-muted">Test ROC-AUC 95% bootstrap interval: {{ '%.2f' % m.test.auc_95ci_bootstrap[0] }} – {{ '%.2f' % m.test.auc_95ci_bootstrap[1] }}.
+          Across 100 random 80/20 splits the tuned model scores test ROC-AUC {{ '%.3f' % h.roc_auc.mean }} on average (5th–95th percentile {{ '%.2f' % h.roc_auc.p05 }}–{{ '%.2f' % h.roc_auc.p95 }});
+          the fixed split used here ranks at the {{ '%.0f' % h.main_split_percentile }}th percentile.</p>
+
+        <div class="row g-3">
+          <div class="col-12 col-xxl-5">
+            <div class="section-title">Confusion matrix (test)</div>
+            {% set cm = m.test.confusion_matrix %}
+            <table class="table table-bordered cm-table mb-1">
+              <thead><tr><th class="small"></th><th class="small text-center">Predicted<br>non-flashy</th><th class="small text-center">Predicted<br>flashy</th></tr></thead>
+              <tbody>
+                <tr><th class="small">Actual non-flashy</th><td style="background:#e3f4f2">{{ cm[0][0] }}<div class="small-muted fw-normal">TN</div></td><td style="background:#fdeee0">{{ cm[0][1] }}<div class="small-muted fw-normal">FP</div></td></tr>
+                <tr><th class="small">Actual flashy</th><td style="background:#fdeee0">{{ cm[1][0] }}<div class="small-muted fw-normal">FN</div></td><td style="background:#e3f4f2">{{ cm[1][1] }}<div class="small-muted fw-normal">TP</div></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="col-12 col-xxl-7">
+            <div class="section-title">Classification report (test)</div>
+            <table class="table table-sm mb-0"><thead><tr><th>Class</th><th class="text-end">Precision</th><th class="text-end">Recall</th><th class="text-end">F1</th><th class="text-end">Support</th></tr></thead>
+              <tbody>{% for c in ['Non-flashy', 'Flashy', 'macro avg', 'weighted avg'] %}{% set r = m.test.classification_report[c] %}
+                <tr><td>{{ c }}</td><td class="text-end">{{ '%.2f' % r.precision }}</td><td class="text-end">{{ '%.2f' % r.recall }}</td><td class="text-end">{{ '%.2f' % r['f1-score'] }}</td><td class="text-end">{{ r.support | int }}</td></tr>{% endfor %}</tbody></table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endfor %}
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header">ROC curve <span class="hint">· held-out test set</span></div>
+    <div class="card-body"><div class="chart-box"><canvas id="rocChart"></canvas></div></div></div></div>
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header">Precision–recall curve <span class="hint">· held-out test set</span></div>
+    <div class="card-body"><div class="chart-box"><canvas id="prChart"></canvas></div></div></div></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header">ROC-AUC across the 50 CV folds</div>
+    <div class="card-body"><div class="chart-box"><canvas id="foldChart"></canvas></div>
+    <p class="small-muted mt-2 mb-0">Each dot is one validation fold. The spread shows how much a score can move with only ~20 watersheds per fold.</p></div></div></div>
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header">Probability calibration <span class="hint">· out-of-fold predictions, training split</span></div>
+    <div class="card-body"><div class="chart-box"><canvas id="calChart"></canvas></div>
+    <p class="small-muted mt-2 mb-0">Points near the diagonal mean a predicted probability of, say, 0.7 corresponds to about 70% flashy watersheds.</p></div></div></div>
+</div>
+
+<div class="note">
+  <i class="bi bi-info-circle me-1"></i><strong>Reading the numbers honestly.</strong> With 125 watersheds, the held-out test set has only 25.
+  One misclassified watershed changes test accuracy by 4 points, and the bootstrap interval of test ROC-AUC is wide. The test scores here are lower than the
+  cross-validation scores; this particular split (fixed before training) turned out to be harder than most random splits. The nested CV score, which tunes and tests on 10 different splits of all the data, is the most reliable estimate of performance on new watersheds.
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const M = {{ metrics.models | tojson }};
+const names = Object.keys(M);
+new Chart(document.getElementById("rocChart"), { type: "line",
+  data: { datasets: [...names.map(n => ({ label: `${M[n].label} (AUC ${fmt(M[n].test.metrics.roc_auc)})`,
+      data: M[n].test.curves.roc.fpr.map((x, i) => ({ x, y: M[n].test.curves.roc.tpr[i] })), borderColor: MODEL_COLORS[n], backgroundColor: MODEL_COLORS[n], stepped: true, pointRadius: 0, borderWidth: 2 })),
+    { label: "Chance", data: [{ x: 0, y: 0 }, { x: 1, y: 1 }], borderColor: COLORS.grey, borderDash: [5, 5], pointRadius: 0, borderWidth: 1 }] },
+  options: { parsing: false, scales: { x: { type: "linear", min: 0, max: 1, title: { display: true, text: "False positive rate" } }, y: { min: 0, max: 1, title: { display: true, text: "True positive rate (recall)" } } } } });
+
+new Chart(document.getElementById("prChart"), { type: "line",
+  data: { datasets: names.map(n => ({ label: `${M[n].label} (AP ${fmt(M[n].test.metrics.average_precision)})`,
+      data: M[n].test.curves.pr.recall.map((x, i) => ({ x, y: M[n].test.curves.pr.precision[i] })), borderColor: MODEL_COLORS[n], backgroundColor: MODEL_COLORS[n], stepped: true, pointRadius: 0, borderWidth: 2 })) },
+  options: { parsing: false, scales: { x: { type: "linear", min: 0, max: 1, title: { display: true, text: "Recall" } }, y: { min: 0, max: 1.02, title: { display: true, text: "Precision" } } } } });
+
+new Chart(document.getElementById("foldChart"), { type: "scatter",
+  data: { datasets: names.map((n, j) => ({ label: M[n].label, backgroundColor: MODEL_COLORS[n] + "aa",
+      data: M[n].cv.roc_auc.folds.map((v, i) => ({ x: j + 1 + ((i % 10) - 4.5) * 0.03, y: v }))})) },
+  options: { scales: { x: { min: 0.5, max: 2.5, ticks: { stepSize: 1, callback: v => v === 1 ? M[names[0]].label : v === 2 ? M[names[1]].label : "" } }, y: { min: 0.4, max: 1.0, title: { display: true, text: "ROC-AUC" } } } } });
+
+new Chart(document.getElementById("calChart"), { type: "line",
+  data: { datasets: [...names.map(n => ({ label: `${M[n].label} (Brier ${fmt(M[n].calibration_oof.brier)})`,
+      data: M[n].calibration_oof.mean_predicted.map((x, i) => ({ x, y: M[n].calibration_oof.fraction_positive[i] })), borderColor: MODEL_COLORS[n], backgroundColor: MODEL_COLORS[n], pointRadius: 4 })),
+    { label: "Perfect calibration", data: [{ x: 0, y: 0 }, { x: 1, y: 1 }], borderColor: COLORS.grey, borderDash: [5, 5], pointRadius: 0, borderWidth: 1 }] },
+  options: { parsing: false, scales: { x: { type: "linear", min: 0, max: 1, title: { display: true, text: "Mean predicted probability" } }, y: { min: 0, max: 1, title: { display: true, text: "Observed fraction flashy" } } } } });
+</script>
+{% endblock %}

@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Explainability{% endblock %}
+{% block heading %}Explainability{% endblock %}
+{% set lr = metrics.models.logistic_regression %}
+{% set rf = metrics.models.random_forest %}
+{% block content %}
+<div class="row g-3 mb-3">
+  <div class="col-lg-7"><div class="card h-100"><div class="card-header">How the explanations work</div><div class="card-body small">
+    <p><strong>SHAP (SHapley Additive exPlanations)</strong> splits one prediction into a contribution per feature, using Shapley values from game theory:
+      each feature's value is its average marginal effect over all orders in which features could be added. The contributions add up exactly:
+      <code>baseline + Σ SHAP values = model output</code>.</p>
+    <ul class="mb-2">
+      <li><strong>Random Forest</strong>: exact Tree SHAP (<code>shap.TreeExplainer</code>), output in probability units.</li>
+      <li><strong>Logistic Regression</strong>: <code>shap.LinearExplainer</code>, output in log-odds units. For a linear model the SHAP value is simply
+        <code>coefficient × (value − average value)</code> on the standardised scale.</li>
+    </ul>
+    <p class="mb-0"><strong>Global</strong> importance = mean |SHAP| over the training watersheds. <strong>Local</strong> explanations for your own inputs are shown on the
+      <a href="/predict">Predict page</a>. Permutation importance (below) is a model-agnostic cross-check computed on the held-out test set.</p>
+  </div></div></div>
+  <div class="col-lg-5"><div class="card h-100"><div class="card-header">Key finding</div><div class="card-body small">
+    {% set top_rf = rf.shap_global[:3] | map(attribute='label') | list %}
+    {% set nz = lr.coefficients | selectattr('coef', 'ne', 0.0) | map(attribute='label') | list %}
+    <p>Both models point to <strong>terrain steepness and ruggedness</strong> as the main drivers of flash flood proneness in this dataset.</p>
+    <p>The tuned Logistic Regression uses an L1 penalty, which kept <strong>{{ nz | length }}</strong> of 17 features with non-zero weight:
+      <strong>{{ nz | join(', ') }}</strong>. The Random Forest's top three by mean |SHAP| are <strong>{{ top_rf | join(', ') }}</strong>.</p>
+    <p class="mb-0">This agrees with the source study, which reported slope, basin relief, the Melton index, HAND and rainfall intensity as characteristic of flashy watersheds.
+      Rainfall variables carry less weight here, partly because all 125 watersheds share a similar regional climate.</p>
+  </div></div></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header">Random Forest · global SHAP importance <span class="hint">· mean |SHAP|, training split</span></div>
+    <div class="card-body"><div class="chart-box lg"><canvas id="rfShap"></canvas></div></div></div></div>
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header">Logistic Regression · coefficients <span class="hint">· standardised features, log-odds</span></div>
+    <div class="card-body"><div class="chart-box lg"><canvas id="lrCoef"></canvas></div>
+      <p class="small-muted mt-2 mb-0">Intercept {{ '%.3f' % lr.intercept }}. A coefficient of 0.55 means one standard deviation more of that feature multiplies the odds of being flashy by e<sup>0.55</sup> ≈ 1.73.</p></div></div></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header">Permutation importance <span class="hint">· drop in test ROC-AUC when a feature is shuffled (30 repeats)</span></div>
+    <div class="card-body"><div class="chart-box lg"><canvas id="permChart"></canvas></div>
+      <p class="small-muted mt-2 mb-0">Computed on only 25 test watersheds, so it is noisy: values near or below zero mean shuffling that feature did not hurt (or by chance helped) the test score.
+        The mean |SHAP| on the 100 training watersheds is the more stable global ranking.</p></div></div></div>
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header">Random Forest · Gini (impurity) importance</div>
+    <div class="card-body"><div class="chart-box lg"><canvas id="giniChart"></canvas></div></div></div></div>
+</div>
+
+<div class="card"><div class="card-header">SHAP summary plot · Random Forest <span class="hint">· each dot is one training watershed; colour = feature value</span></div>
+  <div class="card-body text-center"><img class="figure-img" style="max-width:820px" src="/figures/shap_summary_random_forest.png" alt="SHAP beeswarm summary plot for the Random Forest" loading="lazy"></div></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const LR = {{ lr | tojson }}, RF = {{ rf | tojson }};
+const hbar = (id, labels, data, color, xTitle) => new Chart(document.getElementById(id), { type: "bar",
+  data: { labels, datasets: [{ data, backgroundColor: color, borderRadius: 4 }] },
+  options: { indexAxis: "y", plugins: { legend: { display: false } }, scales: { x: { title: { display: true, text: xTitle } }, y: { grid: { display: false } } } } });
+
+hbar("rfShap", RF.shap_global.map(d => d.label), RF.shap_global.map(d => d.mean_abs_shap), COLORS.teal, "mean |SHAP| (probability)");
+signedBarChart(document.getElementById("lrCoef"), LR.coefficients.map(d => d.label), LR.coefficients.map(d => d.coef), { xTitle: "coefficient (log-odds per 1 std)" });
+hbar("giniChart", RF.gini_importance.map(d => d.label), RF.gini_importance.map(d => d.importance), COLORS.navy, "mean decrease in impurity");
+
+const feats = RF.permutation_importance.map(d => d.feature);
+const lrPerm = Object.fromEntries(LR.permutation_importance.map(d => [d.feature, d.mean]));
+new Chart(document.getElementById("permChart"), { type: "bar",
+  data: { labels: RF.permutation_importance.map(d => d.label), datasets: [
+    { label: "Random Forest", data: RF.permutation_importance.map(d => d.mean), backgroundColor: COLORS.teal },
+    { label: "Logistic Regression", data: feats.map(f => lrPerm[f]), backgroundColor: COLORS.navy } ] },
+  options: { indexAxis: "y", scales: { x: { title: { display: true, text: "decrease in ROC-AUC" } }, y: { grid: { display: false } } } } });
+</script>
+{% endblock %}

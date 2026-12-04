@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ app_title }}{% endblock %} · Flash Flood Risk</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap-icons/bootstrap-icons.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar" id="sidebar" aria-label="Main navigation">
+ <div class="sidebar-inner">
+  <div class="brand d-flex gap-2 align-items-start">
+    <i class="bi bi-water"></i>
+    <div>
+      <div class="title">Flash Flood Risk</div>
+      <div class="sub">for Hilly Terrain · ML web app</div>
+    </div>
+  </div>
+  <nav>
+    {% for key, href, label, icon in pages %}
+      <a href="{{ href }}" class="{{ 'active' if page == key else '' }}" {% if page == key %}aria-current="page"{% endif %}>
+        <i class="bi bi-{{ icon }}"></i><span>{{ label }}</span>
+      </a>
+    {% endfor %}
+  </nav>
+  <div class="foot">Educational decision-support prototype.<br>Not an official flood warning system.</div>
+ </div>
+</aside>
+
+<div class="main">
+  <header class="topbar">
+    <div class="d-flex align-items-center gap-2">
+      <button class="btn btn-sm btn-outline-secondary menu-btn" id="menuBtn" aria-label="Open menu"><i class="bi bi-list"></i></button>
+      <div>
+        <div class="crumb">{{ app_title }}</div>
+        <h1>{% block heading %}{% endblock %}</h1>
+      </div>
+    </div>
+    <div class="d-none d-md-block small-muted text-end">
+      Models: Logistic Regression · Random Forest<br>
+      Data: {{ meta.data.rows }} real watersheds (Zenodo, CC BY 4.0)
+    </div>
+  </header>
+  <main class="content">
+    {% block content %}{% endblock %}
+  </main>
+</div>
+</div>
+
+<script src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/chartjs/chart.umd.js') }}"></script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

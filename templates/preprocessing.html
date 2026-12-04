@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Preprocessing{% endblock %}
+{% block heading %}Preprocessing{% endblock %}
+{% set pp = summary.preprocessing %}
+{% set fs = metrics.feature_set_check %}
+{% block content %}
+<div class="row g-3 mb-3">
+  <div class="col-lg-6">
+    <div class="card h-100"><div class="card-header"><i class="bi bi-list-ol me-2" style="color:var(--teal)"></i>Pipeline steps</div><div class="card-body">
+      <ol class="step-list">
+        <li><strong>Load &amp; validate</strong> the original Excel file: schema check, label values, numeric types, duplicates, impossible negative values.</li>
+        <li><strong>Clean</strong>: translate the Spanish column names to English, drop duplicate rows/IDs and unlabelled rows, drop the ID column from the model inputs.</li>
+        <li><strong>Select features</strong>: 16 of {{ summary.n_features_available }} variables covering terrain, drainage, soil and rainfall.</li>
+        <li><strong>Stratified split</strong>: {{ summary.split.train }} training / {{ summary.split.test }} test watersheds, keeping the class ratio.</li>
+        <li><strong>Feature engineering</strong> (inside the pipeline): log of area, slope × extreme-rainfall interaction.</li>
+        <li><strong>Median imputation</strong> learned on the training folds (the data has no missing values, but user input or new data might).</li>
+        <li><strong>Outlier treatment</strong>: clip each feature to its 1st–99th percentile, learned on the training folds.</li>
+        <li><strong>Scaling</strong>: StandardScaler for Logistic Regression only. Random Forest is scale-invariant.</li>
+      </ol>
+      <div class="note note-info mt-1"><i class="bi bi-shield-check me-1"></i>Every learned step lives inside one scikit-learn <code>Pipeline</code>, so during cross-validation it is re-fitted on each training fold only. The test set never influences preprocessing: no data leakage.</div>
+    </div></div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card mb-3"><div class="card-header">Train / test split</div><div class="card-body">
+      <table class="table table-sm mb-0">
+        <thead><tr><th></th><th class="text-end">Non-flashy</th><th class="text-end">Flashy</th><th class="text-end">Total</th></tr></thead>
+        <tbody>
+          <tr><td>Training (80%)</td><td class="text-end">{{ summary.split.train_class_counts['Non-flashy'] }}</td><td class="text-end">{{ summary.split.train_class_counts['Flashy'] }}</td><td class="text-end fw-semibold">{{ summary.split.train }}</td></tr>
+          <tr><td>Test (20%)</td><td class="text-end">{{ summary.split.test_class_counts['Non-flashy'] }}</td><td class="text-end">{{ summary.split.test_class_counts['Flashy'] }}</td><td class="text-end fw-semibold">{{ summary.split.test }}</td></tr>
+        </tbody>
+      </table>
+    </div></div>
+    <div class="card mb-3"><div class="card-header">Class imbalance</div><div class="card-body small">
+      The classes are mildly imbalanced ({{ summary.class_counts['Flashy'] }} flashy vs {{ summary.class_counts['Non-flashy'] }} non-flashy, ratio
+      {{ '%.2f' % (summary.class_counts['Flashy'] / summary.class_counts['Non-flashy']) }}). Both models use <code>class_weight="balanced"</code>, which
+      weights each class inversely to its frequency in the loss. Oversampling such as SMOTE was not used: with only {{ summary.split.train }} training
+      rows and a mild imbalance, synthetic points would add little and could blur the real class boundary.
+    </div></div>
+    <div class="card"><div class="card-header">Feature selection check <span class="hint">· mean ROC-AUC, 5×5 CV</span></div><div class="card-body">
+      <table class="table table-sm mb-2">
+        <thead><tr><th>Feature set</th><th class="text-end">Logistic Regression</th><th class="text-end">Random Forest</th></tr></thead>
+        <tbody>
+          <tr><td>All {{ fs.all_54_features.n_features }} variables</td><td class="text-end">{{ '%.3f' % fs.all_54_features.logistic_regression_auc }}</td><td class="text-end">{{ '%.3f' % fs.all_54_features.random_forest_auc }}</td></tr>
+          <tr><td>Selected {{ fs.selected_16_features.n_features }} variables</td><td class="text-end">{{ '%.3f' % fs.selected_16_features.logistic_regression_auc }}</td><td class="text-end">{{ '%.3f' % fs.selected_16_features.random_forest_auc }}</td></tr>
+        </tbody>
+      </table>
+      <p class="small-muted mb-0">The smaller set performs about the same as using everything, while needing far fewer inputs on the prediction form and reducing overfitting risk with 125 rows.
+        L1 regularisation in Logistic Regression then performs a further, embedded selection.</p>
+    </div></div>
+  </div>
+</div>
+
+<div class="card mb-3"><div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+  <span>Before and after preprocessing <span class="hint">· training split</span></span>
+  <select id="ppSelect" class="form-select form-select-sm" style="max-width:260px" aria-label="Feature">
+    {% for name in pp.before_after.keys() %}<option value="{{ name }}" {{ 'selected' if name == 'slope_x_rain' }}>{{ name }}</option>{% endfor %}
+  </select></div>
+  <div class="card-body">
+    <div class="row g-3">
+      <div class="col-md-6 col-xl-3"><div class="section-title">1 · Raw (after engineering)</div><div class="chart-box sm"><canvas id="h0"></canvas></div><div class="small-muted" id="s0"></div></div>
+      <div class="col-md-6 col-xl-3"><div class="section-title">2 · Outliers clipped</div><div class="chart-box sm"><canvas id="h1"></canvas></div><div class="small-muted" id="s1"></div></div>
+      <div class="col-md-6 col-xl-3"><div class="section-title">3 · StandardScaler</div><div class="chart-box sm"><canvas id="h2"></canvas></div><div class="small-muted" id="s2"></div></div>
+      <div class="col-md-6 col-xl-3"><div class="section-title">MinMaxScaler (for comparison)</div><div class="chart-box sm"><canvas id="h3"></canvas></div><div class="small-muted" id="s3"></div></div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card h-100"><div class="card-header">Engineered features</div><div class="card-body small">
+      <table class="table table-sm">
+        <thead><tr><th>Feature</th><th>Definition</th><th>Why</th></tr></thead>
+        <tbody>
+          <tr><td><code>log_area</code></td><td>log(1 + area km²)</td><td>Area is strongly right-skewed (2–265 km²); the log compresses it and makes its effect closer to linear.</td></tr>
+          <tr><td><code>slope_x_rain</code></td><td>basin slope × P95 hourly rain / 100</td><td>Steep land only produces a flash flood when intense rain falls on it; the product models this interaction.</td></tr>
+        </tbody>
+      </table>
+    </div></div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card h-100"><div class="card-header">Outlier clipping bounds <span class="hint">· 1st–99th percentile of the training split</span></div>
+      <div class="card-body p-0"><div class="table-scroll" style="max-height:260px">
+        <table class="table table-sm mb-0"><thead><tr><th>Feature</th><th class="text-end">Lower</th><th class="text-end">Upper</th><th class="text-end">Values clipped</th></tr></thead>
+          <tbody>{% for name, b in pp.clip_bounds.items() %}<tr><td><code>{{ name }}</code></td><td class="text-end">{{ '%.2f' % b[0] }}</td><td class="text-end">{{ '%.2f' % b[1] }}</td><td class="text-end">{{ pp.values_clipped_train[name] }}</td></tr>{% endfor %}</tbody>
+        </table></div></div></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const BA = {{ pp.before_after | tojson }};
+const charts = [];
+function histogram(vals, bins = 14) {
+  const min = Math.min(...vals), max = Math.max(...vals), w = (max - min) / bins || 1;
+  const c = new Array(bins).fill(0);
+  vals.forEach(v => c[Math.min(bins - 1, Math.floor((v - min) / w))]++);
+  return { labels: c.map((_, i) => fmt(min + (i + 0.5) * w, 2)), counts: c };
+}
+function stats(vals) {
+  const n = vals.length, m = vals.reduce((a, b) => a + b, 0) / n;
+  const sd = Math.sqrt(vals.reduce((a, b) => a + (b - m) ** 2, 0) / n);
+  return `mean ${fmt(m, 2)} · std ${fmt(sd, 2)} · min ${fmt(Math.min(...vals), 2)} · max ${fmt(Math.max(...vals), 2)}`;
+}
+function render(name) {
+  const keys = ["raw", "clipped", "standardised", "minmax"], colors = [COLORS.grey, COLORS.navy, COLORS.teal, COLORS.orange];
+  charts.forEach(c => c.destroy()); charts.length = 0;
+  keys.forEach((k, i) => {
+    const h = histogram(BA[name][k]);
+    charts.push(new Chart(document.getElementById("h" + i), { type: "bar",
+      data: { labels: h.labels, datasets: [{ data: h.counts, backgroundColor: colors[i] }] },
+      options: { plugins: { legend: { display: false } }, scales: { x: { ticks: { maxTicksLimit: 5 } }, y: { beginAtZero: true } } } }));
+    document.getElementById("s" + i).textContent = stats(BA[name][k]);
+  });
+}
+const sel = document.getElementById("ppSelect");
+sel.addEventListener("change", e => render(e.target.value));
+render(sel.value);
+</script>
+{% endblock %}

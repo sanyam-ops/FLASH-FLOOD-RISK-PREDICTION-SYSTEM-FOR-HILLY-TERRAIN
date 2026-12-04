@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}History{% endblock %}
+{% block heading %}Prediction History{% endblock %}
+{% block content %}
+<div class="row g-3 mb-3">
+  <div class="col-sm-4"><div class="card"><div class="card-body kpi"><div class="icon"><i class="bi bi-collection"></i></div>
+    <div><div class="value" id="kTotal">–</div><div class="label">Saved predictions</div></div></div></div></div>
+  <div class="col-sm-4"><div class="card"><div class="card-body kpi"><div class="icon"><i class="bi bi-percent"></i></div>
+    <div><div class="value" id="kMean">–</div><div class="label">Mean probability (selected model)</div></div></div></div></div>
+  <div class="col-sm-4"><div class="card"><div class="card-body kpi"><div class="icon"><i class="bi bi-people"></i></div>
+    <div><div class="value" id="kAgree">–</div><div class="label">Cases where both models agree</div></div></div></div></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-5"><div class="card h-100"><div class="card-header">Risk level distribution</div>
+    <div class="card-body"><div class="chart-box" id="lvlBox"><canvas id="lvlChart"></canvas></div></div></div></div>
+  <div class="col-lg-7"><div class="card h-100"><div class="card-header">Logistic Regression vs Random Forest probability</div>
+    <div class="card-body"><div class="chart-box" id="scBox"><canvas id="scChart"></canvas></div></div></div></div>
+</div>
+
+<div class="card"><div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+  <span>Saved predictions</span>
+  <div class="d-flex gap-2">
+    <a class="btn btn-sm btn-outline-teal" href="/api/history/export.csv" id="exportBtn"><i class="bi bi-download me-1"></i>Export CSV</a>
+    <button class="btn btn-sm btn-outline-danger" id="clearBtn"><i class="bi bi-trash me-1"></i>Clear all</button>
+  </div></div>
+  <div class="card-body p-0"><div class="table-responsive" id="tableBox"><div class="empty"><div class="spinner-border text-secondary"></div></div></div></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const META = {{ meta | tojson }};
+const LABELS = Object.fromEntries(META.features.map(f => [f.name, f.label]));
+let charts = [];
+
+function render(rows) {
+  charts.forEach(c => c.destroy()); charts = [];
+  const box = document.getElementById("tableBox");
+  document.getElementById("kTotal").textContent = rows.length;
+  if (!rows.length) {
+    ["kMean", "kAgree"].forEach(id => document.getElementById(id).textContent = "–");
+    box.innerHTML = '<div class="empty"><i class="bi bi-inbox"></i>No predictions saved yet. <a href="/predict">Make a prediction</a> and it will appear here.</div>';
+    document.getElementById("lvlBox").innerHTML = '<div class="empty"><i class="bi bi-bar-chart"></i>Nothing to chart yet.</div>';
+    document.getElementById("scBox").innerHTML = '<div class="empty"><i class="bi bi-graph-up"></i>Nothing to chart yet.</div>';
+    document.getElementById("clearBtn").disabled = true;
+    return;
+  }
+  document.getElementById("clearBtn").disabled = false;
+  document.getElementById("kMean").textContent = pct(rows.reduce((a, r) => a + r.probability, 0) / rows.length);
+  document.getElementById("kAgree").textContent = pct(rows.filter(r => r.models_agree).length / rows.length, 0);
+
+  const levels = ["Low", "Moderate", "High", "Very High"];
+  if (!document.getElementById("lvlChart")) document.getElementById("lvlBox").innerHTML = '<canvas id="lvlChart"></canvas>';
+  if (!document.getElementById("scChart")) document.getElementById("scBox").innerHTML = '<canvas id="scChart"></canvas>';
+  charts.push(new Chart(document.getElementById("lvlChart"), { type: "bar",
+    data: { labels: levels, datasets: [{ data: levels.map(l => rows.filter(r => r.risk_level === l).length), backgroundColor: levels.map(l => RISK_COLORS[l]), borderRadius: 4 }] },
+    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } } }));
+  charts.push(new Chart(document.getElementById("scChart"), { type: "scatter",
+    data: { datasets: [{ label: "Prediction", data: rows.map(r => ({ x: r.lr_probability, y: r.rf_probability, id: r.id })), backgroundColor: COLORS.teal },
+      { label: "Equal probability", type: "line", data: [{ x: 0, y: 0 }, { x: 1, y: 1 }], borderColor: COLORS.grey, borderDash: [5, 5], pointRadius: 0, borderWidth: 1 }] },
+    options: { scales: { x: { min: 0, max: 1, title: { display: true, text: "Logistic Regression P(flashy)" } }, y: { min: 0, max: 1, title: { display: true, text: "Random Forest P(flashy)" } } },
+      plugins: { tooltip: { callbacks: { label: c => c.raw.id ? `#${c.raw.id}: LR ${fmt(c.raw.x)}, RF ${fmt(c.raw.y)}` : "" } } } } }));
+
+  box.innerHTML = `<table class="table table-sm table-hover align-middle mb-0">
+    <thead><tr><th>#</th><th>Date &amp; time</th><th>Name</th><th>Risk</th><th class="text-end">P (selected)</th><th class="text-end">P (LR)</th><th class="text-end">P (RF)</th><th>Agree</th><th></th></tr></thead>
+    <tbody>${rows.map(r => `
+      <tr><td>${r.id}</td><td class="text-nowrap">${esc(new Date(r.created_at).toLocaleString())}</td><td>${esc(r.label || "–")}</td>
+        <td><span class="risk-badge ${riskClass(r.risk_level)}">${esc(r.risk_level)}</span></td>
+        <td class="text-end">${pct(r.probability)}</td><td class="text-end">${pct(r.lr_probability)}</td><td class="text-end">${pct(r.rf_probability)}</td>
+        <td>${r.models_agree ? '<i class="bi bi-check-circle text-success" title="Yes"></i>' : '<i class="bi bi-x-circle text-danger" title="No"></i>'}</td>
+        <td class="text-end text-nowrap"><button class="btn btn-sm btn-link" data-toggle-inputs="${r.id}">Inputs</button>
+          <button class="btn btn-sm btn-link text-danger" data-del="${r.id}" aria-label="Delete prediction ${r.id}"><i class="bi bi-trash"></i></button></td></tr>
+      <tr class="d-none" id="inp_${r.id}"><td colspan="9" class="bg-light small">${Object.entries(r.inputs).map(([k, v]) => `<span class="me-3"><strong>${esc(LABELS[k] || k)}:</strong> ${esc(v)}</span>`).join("")}</td></tr>`).join("")}
+    </tbody></table>`;
+}
+
+async function load() {
+  try { render(await fetchJSON("/api/history")); }
+  catch (e) { showError(document.getElementById("tableBox"), e.message); }
+}
+
+document.getElementById("tableBox").addEventListener("click", async (e) => {
+  const t = e.target.closest("[data-toggle-inputs]"); if (t) { document.getElementById("inp_" + t.dataset.toggleInputs).classList.toggle("d-none"); return; }
+  const d = e.target.closest("[data-del]");
+  if (d) { try { await fetchJSON("/api/history/" + d.dataset.del, { method: "DELETE" }); load(); } catch (err) { alertBox(err.message); } }
+});
+
+const clearBtn = document.getElementById("clearBtn");
+let armed = false;
+clearBtn.addEventListener("click", async () => {
+  if (!armed) { armed = true; clearBtn.innerHTML = '<i class="bi bi-exclamation-triangle me-1"></i>Click again to confirm'; setTimeout(() => { armed = false; clearBtn.innerHTML = '<i class="bi bi-trash me-1"></i>Clear all'; }, 4000); return; }
+  armed = false; clearBtn.innerHTML = '<i class="bi bi-trash me-1"></i>Clear all';
+  try { await fetchJSON("/api/history", { method: "DELETE" }); load(); } catch (err) { showError(document.getElementById("tableBox"), err.message); }
+});
+function alertBox(m) { showError(document.getElementById("tableBox"), m); }
+load();
+</script>
+{% endblock %}

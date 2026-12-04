@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Error {{ code }}{% endblock %}
+{% block heading %}Error {{ code }}{% endblock %}
+{% block content %}
+<div class="card"><div class="card-body empty">
+  <i class="bi bi-signpost-split"></i>
+  <p class="mb-3">{{ message }}</p>
+  <a href="/" class="btn btn-teal">Back to dashboard</a>
+</div></div>
+{% endblock %}
